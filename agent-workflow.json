@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "1.0",
+  "name": "task-research-development-workflow",
+  "description": "Routes a task through input normalization, research, development, and verification/delivery.",
+  "input": {
+    "type": "object",
+    "required": ["task"],
+    "properties": {
+      "task": {
+        "type": "string",
+        "description": "The requested outcome."
+      },
+      "context": {
+        "type": "object",
+        "description": "Optional repository, environment, constraints, and existing-work context."
+      },
+      "acceptanceCriteria": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": []
+      }
+    }
+  },
+  "state": {
+    "status": "pending",
+    "currentStage": null,
+    "artifacts": [],
+    "findings": [],
+    "decisions": [],
+    "errors": []
+  },
+  "stages": [
+    {
+      "id": "task-input",
+      "name": "Task input",
+      "agent": "task-intake-agent",
+      "goal": "Convert the raw request into a complete, testable task specification.",
+      "actions": [
+        "Capture the requested outcome.",
+        "Identify acceptance criteria and constraints.",
+        "List required inputs and unresolved decisions.",
+        "Produce a bounded implementation plan."
+      ],
+      "inputs": [
+        "$.input.task",
+        "$.input.context",
+        "$.input.acceptanceCriteria"
+      ],
+      "outputs": {
+        "taskSpecification": {
+          "objective": "string",
+          "scope": "string",
+          "constraints": "array",
+          "acceptanceCriteria": "array",
+          "openQuestions": "array"
+        },
+        "implementationPlan": "array"
+      },
+      "stopConditions": [
+        "At least one acceptance criterion is available.",
+        "No blocking open question prevents meaningful research.",
+        "The implementation scope is bounded."
+      ],
+      "onSuccess": "research",
+      "onFailure": "stop"
+    },
+    {
+      "id": "research",
+      "name": "Research",
+      "agent": "research-agent",
+      "goal": "Determine the facts and implementation options needed for the task.",
+      "actions": [
+        "Inspect the relevant workspace and existing workflow.",
+        "Search authoritative project documentation and source code.",
+        "Compare viable approaches against the task constraints.",
+        "Record findings and evidence used for decisions."
+      ],
+      "inputs": [
+        "$.stages.task-input.outputs.taskSpecification",
+        "$.stages.task-input.outputs.implementationPlan",
+        "$.input.context"
+      ],
+      "outputs": {
+        "findings": "array",
+        "recommendedApproach": "object",
+        "references": "array",
+        "openRisks": "array"
+      },
+      "stopConditions": [
+        "A recommended approach satisfies the acceptance criteria.",
+        "Blocking unresolved risks are reported rather than inferred.",
+        "Required evidence is linked to each factual finding."
+      ],
+      "onSuccess": "development",
+      "onFailure": "stop"
+    },
+    {
+      "id": "development",
+      "name": "Development",
+      "agent": "development-agent",
+      "goal": "Implement the researched approach and verify it against acceptance criteria.",
+      "actions": [
+        "Create or modify only deliverables within the bounded scope.",
+        "Follow existing project patterns and preserve existing behavior.",
+        "Add focused tests for behavior introduced or fixed.",
+        "Run the smallest relevant validation command.",
+        "Report demonstrated outcomes separately from projections."
+      ],
+      "inputs": [
+        "$.stages.task-input.outputs.taskSpecification",
+        "$.stages.task-input.outputs.implementationPlan",
+        "$.stages.research.outputs.recommendedApproach",
+        "$.stages.research.outputs.findings"
+      ],
+      "outputs": {
+        "artifacts": "array",
+        "changedFiles": "array",
+        "validation": "array",
+        "remainingRisks": "array"
+      },
+      "stopConditions": [
+        "All acceptance criteria have a measurable verification result.",
+        "Relevant validation completes successfully or failure is reported explicitly.",
+        "No unintended changes outside the task scope remain."
+      ],
+      "onSuccess": "verification-delivery",
+      "onFailure": "stop"
+    },
+    {
+      "id": "verification-delivery",
+      "name": "Verification and delivery",
+      "agent": "verification-agent",
+      "goal": "Validate structure and source grounding, then record the delivery.",
+      "actions": [
+        "Run structural validation on all stage artifacts.",
+        "Run source-grounding audit against the evidence matrix.",
+        "Record the run, artifacts, and evidence in the catalog.",
+        "Produce the delivery record with demonstrated results separated from projections."
+      ],
+      "inputs": [
+        "$.stages.development.outputs.artifacts",
+        "$.stages.research.outputs.findings"
+      ],
+      "outputs": {
+        "structuralValidation": "object",
+        "sourceGroundingAudit": "object",
+        "deliveryRecord": "string",
+        "catalogRecordId": "integer"
+      },
+      "stopConditions": [
+        "Both validation layers pass.",
+        "Every delivered claim traces to a verified evidence-matrix row.",
+        "The delivery record distinguishes demonstrated results from projections."
+      ],
+      "onSuccess": "complete",
+      "onFailure": "stop"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "task-input",
+      "to": "research",
+      "condition": "task specification and implementation plan are complete"
+    },
+    {
+      "from": "research",
+      "to": "development",
+      "condition": "a recommended approach and evidence-backed findings are available"
+    },
+    {
+      "from": "development",
+      "to": "verification-delivery",
+      "condition": "implementation is complete"
+    },
+    {
+      "from": "verification-delivery",
+      "to": "complete",
+      "condition": "both validation layers pass and the delivery record is written"
+    },
+    {
+      "from": "*",
+      "to": "stop",
+      "condition": "a blocking open question or validation failure cannot be resolved within the workflow"
+    }
+  ],
+  "terminalStates": [
+    "complete",
+    "stop"
+  ],
+  "result": {
+    "status": "$.state.status",
+    "objective": "$.stages.task-input.outputs.taskSpecification.objective",
+    "artifacts": "$.stages.development.outputs.artifacts",
+    "changedFiles": "$.stages.development.outputs.changedFiles",
+    "validation": "$.stages.development.outputs.validation",
+    "remainingRisks": "$.stages.development.outputs.remainingRisks",
+    "structuralValidation": "$.stages.verification-delivery.outputs.structuralValidation",
+    "sourceGroundingAudit": "$.stages.verification-delivery.outputs.sourceGroundingAudit",
+    "deliveryRecord": "$.stages.verification-delivery.outputs.deliveryRecord"
+  }
+}

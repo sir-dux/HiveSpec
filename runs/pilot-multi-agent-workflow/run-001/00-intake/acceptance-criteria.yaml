@@ -1,0 +1,5 @@
+# Acceptance criteria (one measurable criterion per list item)
+criteria:
+  - id: AC1
+    statement: "S0-S7 artifacts exist, gates G0-G6 recorded, run validates, tests pass."
+    verification: ""  # how this criterion is checked in QA (S6)

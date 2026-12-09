@@ -1,0 +1,23 @@
+{"ts": "2026-12-09T19:40:54.115340+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "run created"}
+{"ts": "2026-12-09T19:40:54.117552+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state RECEIVED -> INTAKE_REVIEW"}
+{"ts": "2026-12-09T19:40:54.131571+00:00", "run_id": "run-001", "event": "GATE", "actor_role": "pilot-requester", "refs": ["G0"], "detail": "G0 PASS: intake complete"}
+{"ts": "2026-12-09T19:40:54.133834+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state INTAKE_REVIEW -> READY_FOR_RESEARCH"}
+{"ts": "2026-12-09T19:40:54.144317+00:00", "run_id": "run-001", "event": "GATE", "actor_role": "pilot-requester", "refs": ["G1"], "detail": "G1 PASS: research plan approved"}
+{"ts": "2026-12-09T19:40:54.147155+00:00", "run_id": "run-001", "event": "HANDOFF", "actor_role": "INTAKE", "refs": ["18b7d6fa-98fa-4896-abcd-4a77482e8d61"], "detail": "INTAKE -> RESEARCH (S0->S1)"}
+{"ts": "2026-12-09T19:40:54.149136+00:00", "run_id": "run-001", "event": "ACK", "actor_role": "RESEARCH", "refs": ["18b7d6fa-98fa-4896-abcd-4a77482e8d61"], "detail": "handoff ACCEPTED"}
+{"ts": "2026-12-09T19:40:54.150846+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state READY_FOR_RESEARCH -> RESEARCHING"}
+{"ts": "2026-12-09T19:40:54.167420+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state RESEARCHING -> VERIFYING"}
+{"ts": "2026-12-09T19:40:54.182029+00:00", "run_id": "run-001", "event": "GATE", "actor_role": "VERIFY", "refs": ["G3"], "detail": "G3 PASS: all cited claims VERIFIED with locators"}
+{"ts": "2026-12-09T19:40:54.184729+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state VERIFYING -> SYNTHESIZED"}
+{"ts": "2026-12-09T19:40:54.188784+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state SYNTHESIZED -> DEV_PLANNING"}
+{"ts": "2026-12-09T19:40:54.196793+00:00", "run_id": "run-001", "event": "GATE", "actor_role": "pilot-requester", "refs": ["G4"], "detail": "G4 PASS: dev plan approved; external writes still gated"}
+{"ts": "2026-12-09T19:40:54.200037+00:00", "run_id": "run-001", "event": "HANDOFF", "actor_role": "VERIFY", "refs": ["b4d05d6a-289a-4550-9b7f-cac9964e39b7"], "detail": "VERIFY -> ARCH (S3->S4)"}
+{"ts": "2026-12-09T19:40:54.202936+00:00", "run_id": "run-001", "event": "ACK", "actor_role": "ARCH", "refs": ["b4d05d6a-289a-4550-9b7f-cac9964e39b7"], "detail": "handoff ACCEPTED"}
+{"ts": "2026-12-09T19:40:54.206282+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state DEV_PLANNING -> DEVELOPING"}
+{"ts": "2026-12-09T19:40:54.210896+00:00", "run_id": "run-001", "event": "HANDOFF", "actor_role": "ARCH", "refs": ["ab1dd82b-5ef5-49a7-8d08-62a154039076"], "detail": "ARCH -> DEV (S4->S5)"}
+{"ts": "2026-12-09T19:40:54.213953+00:00", "run_id": "run-001", "event": "ACK", "actor_role": "DEV", "refs": ["ab1dd82b-5ef5-49a7-8d08-62a154039076"], "detail": "handoff ACCEPTED"}
+{"ts": "2026-12-09T19:40:54.220026+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state DEVELOPING -> QA"}
+{"ts": "2026-12-09T19:40:55.037255+00:00", "run_id": "run-001", "event": "GATE", "actor_role": "QA", "refs": ["G5"], "detail": "G5 PASS: test suite passed"}
+{"ts": "2026-12-09T19:40:55.039632+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state QA -> DELIVERY"}
+{"ts": "2026-12-09T19:40:55.045739+00:00", "run_id": "run-001", "event": "GATE", "actor_role": "pilot-requester", "refs": ["G6"], "detail": "G6 PASS: pilot accepted"}
+{"ts": "2026-12-09T19:40:55.047416+00:00", "run_id": "run-001", "event": "CHECKPOINT", "actor_role": "ORCH", "refs": [], "detail": "state DELIVERY -> DONE"}

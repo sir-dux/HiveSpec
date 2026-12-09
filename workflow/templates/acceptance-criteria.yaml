@@ -1,0 +1,5 @@
+# Acceptance criteria (one measurable criterion per list item)
+criteria:
+  - id: AC1
+    statement: ""
+    verification: ""  # how this criterion is checked in QA (S6)

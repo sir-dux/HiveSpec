@@ -1,0 +1,5 @@
+claim,source,example,status
+"agent-workflow.json defined three stages (task-input, research, development) with transitions and terminal states complete/stop",agent-workflow.json stages and transitions arrays,"Stage ids task-input, research, development; terminalStates [complete, stop] at end of file",verified
+"The plan defines four stages with gates: approval (line 49-50), evidence review (lines 62-63), tests pass (lines 75-76), both validation layers (line 89)",.kilo2/plans/1796819291774-agent-workflow-task-research-development.md,Line 89: 'both validation layers pass before delivery is recorded',verified
+AxiomHive and Cerberus archives are absent from the workspace and user folders,"PowerShell Get-ChildItem -Filter *.zip -Recurse -Depth 2 over Desktop, Downloads, Documents","Search returned only Downloads\node-v26.14.0-win-x64.zip, ventoy-1.1.19-windows.zip, windows.zip; no AxiomHive or Cerberus archives",verified
+Python 3.15.3 runtime is available for a stdlib-only implementation,python --version,Command output: Python 3.15.3,verified

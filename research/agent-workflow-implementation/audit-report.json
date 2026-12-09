@@ -1,0 +1,71 @@
+{
+  "structural": {
+    "passed": true,
+    "checks": [
+      {
+        "check": "artifact present: request.md",
+        "passed": true
+      },
+      {
+        "check": "artifact present: approach.md",
+        "passed": true
+      },
+      {
+        "check": "artifact present: evidence-matrix.csv",
+        "passed": true
+      },
+      {
+        "check": "artifact present: qa-checklist.md",
+        "passed": true
+      },
+      {
+        "check": "request section filled: ## Objective",
+        "passed": true
+      },
+      {
+        "check": "request section filled: ## Acceptance criteria",
+        "passed": true
+      },
+      {
+        "check": "request section filled: ## Approval",
+        "passed": true
+      },
+      {
+        "check": "evidence-matrix has at least one row",
+        "passed": true
+      },
+      {
+        "check": "evidence row 1 complete (claim/source/example)",
+        "passed": true
+      },
+      {
+        "check": "evidence row 2 complete (claim/source/example)",
+        "passed": true
+      },
+      {
+        "check": "evidence row 3 complete (claim/source/example)",
+        "passed": true
+      },
+      {
+        "check": "evidence row 4 complete (claim/source/example)",
+        "passed": true
+      },
+      {
+        "check": "qa-checklist has at least 4 items",
+        "passed": true
+      }
+    ]
+  },
+  "audit": {
+    "passed": true,
+    "rowsChecked": 4,
+    "violations": []
+  },
+  "testsPassed": true,
+  "testsSkipped": false,
+  "testSummary": [
+    "Ran 11 tests in 0.176s",
+    "",
+    "OK"
+  ]
+}

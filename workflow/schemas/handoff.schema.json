@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handoff.schema.json",
+  "title": "Workflow handoff packet (plan section 6)",
+  "type": "object",
+  "required": [
+    "handoff_id", "task_id", "run_id", "from_role", "to_role",
+    "stage_from", "stage_to", "attempt", "inputs",
+    "acceptance_criteria_ref", "expected_output", "next_action",
+    "max_attempts", "status"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "handoff_id": {"type": "string", "minLength": 1},
+    "task_id": {"type": "string", "minLength": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "from_role": {"enum": ["ORCH", "INTAKE", "RESEARCH", "VERIFY", "ARCH", "DEV", "QA"]},
+    "to_role": {"enum": ["ORCH", "INTAKE", "RESEARCH", "VERIFY", "ARCH", "DEV", "QA", "USER"]},
+    "stage_from": {"enum": ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7"]},
+    "stage_to": {"enum": ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7"]},
+    "attempt": {"type": "integer", "minimum": 1},
+    "max_attempts": {"type": "integer", "minimum": 1},
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "additionalProperties": true,
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    },
+    "acceptance_criteria_ref": {"type": "string", "minLength": 1},
+    "decisions": {"type": "array", "items": {"type": "string"}},
+    "open_questions": {"type": "array", "items": {"type": "string"}},
+    "risks": {"type": "array", "items": {"type": "string"}},
+    "constraints": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "allowed_tools": {"type": "array", "items": {"type": "string"}},
+        "denied_tools": {"type": "array", "items": {"type": "string"}},
+        "external_writes_require_gate": {"type": "boolean"}
+      }
+    },
+    "expected_output": {"type": "string", "minLength": 1},
+    "next_action": {"type": "string", "minLength": 1},
+    "gate_required": {"enum": ["G0", "G1", "G3", "G4", "G5", "G6", null]},
+    "status": {"enum": ["PROPOSED", "ACCEPTED", "REJECTED", "BLOCKED"]}
+  }
+}

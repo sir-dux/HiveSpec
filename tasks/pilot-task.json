@@ -1,0 +1,92 @@
+{
+  "taskId": "agent-workflow-implementation",
+  "objective": "Implement the four-stage agent workflow (task input, research, development, verification-delivery) defined in .kilo2/plans/1796819291774-agent-workflow-task-research-development.md",
+  "constraints": [
+    "Python standard library only; no external dependencies",
+    "No stage proceeds until the previous stage gate passes",
+    "Every factual claim carries a concrete example in the evidence matrix"
+  ],
+  "requiredOutputs": [
+    "agent-workflow.json with verification-delivery stage",
+    "templates/ lifecycle artifacts",
+    "scripts/validate.py and scripts/pre_output_audit.py gates",
+    "workflow/catalog.py SQLite catalog and workflow/runner.py",
+    "tests/, .github/workflows/ci.yml, README.md",
+    "reports/agent-workflow-implementation/delivery.md pilot record"
+  ],
+  "acceptanceCriteria": [
+    "agent-workflow.json defines four stages with transitions to complete/stop",
+    "Unit tests for validate, audit, catalog, and runner gates pass",
+    "Pilot run completes with both Stage 4 gates passing",
+    "Delivery record separates demonstrated results from projections"
+  ],
+  "approver": "user",
+  "approvalBasis": "In-session instruction: Implement the plan above.",
+  "sources": [
+    "agent-workflow.json (workspace)",
+    ".kilo2/plans/1796819291774-agent-workflow-task-research-development.md",
+    "PowerShell ZIP search over Desktop, Downloads, Documents",
+    "python --version"
+  ],
+  "approaches": [
+    "Extend agent-workflow.json with Stage 4 and implement templates, gates, catalog, and runner as new stdlib code (selected)",
+    "Extract AxiomHive and Cerberus archives and merge their modules literally (blocked: archives not present on this machine)"
+  ],
+  "recommendedApproach": "Extend agent-workflow.json with a verification-delivery stage; recreate the plan-described lifecycle artifacts as new stdlib-only code in this repo; run one end-to-end pilot and record gate outcomes in the delivery record.",
+  "findings": [
+    {
+      "claim": "agent-workflow.json defined three stages (task-input, research, development) with transitions and terminal states complete/stop",
+      "source": "agent-workflow.json stages and transitions arrays",
+      "example": "Stage ids task-input, research, development; terminalStates [complete, stop] at end of file",
+      "status": "verified"
+    },
+    {
+      "claim": "The plan defines four stages with gates: approval (line 49-50), evidence review (lines 62-63), tests pass (lines 75-76), both validation layers (line 89)",
+      "source": ".kilo2/plans/1796819291774-agent-workflow-task-research-development.md",
+      "example": "Line 89: 'both validation layers pass before delivery is recorded'",
+      "status": "verified"
+    },
+    {
+      "claim": "AxiomHive and Cerberus archives are absent from the workspace and user folders",
+      "source": "PowerShell Get-ChildItem -Filter *.zip -Recurse -Depth 2 over Desktop, Downloads, Documents",
+      "example": "Search returned only Downloads\\node-v26.14.0-win-x64.zip, ventoy-1.1.19-windows.zip, windows.zip; no AxiomHive or Cerberus archives",
+      "status": "verified"
+    },
+    {
+      "claim": "Python 3.15.3 runtime is available for a stdlib-only implementation",
+      "source": "python --version",
+      "example": "Command output: Python 3.15.3",
+      "status": "verified"
+    }
+  ],
+  "deliverables": [
+    "agent-workflow.json",
+    "templates/request.md",
+    "templates/approach.md",
+    "templates/evidence-matrix.csv",
+    "templates/qa-checklist.md",
+    "templates/delivery.md",
+    "scripts/validate.py",
+    "scripts/pre_output_audit.py",
+    "workflow/__init__.py",
+    "workflow/catalog.py",
+    "workflow/runner.py",
+    "tests/test_validate.py",
+    "tests/test_audit.py",
+    "tests/test_catalog.py",
+    "tests/test_runner_gates.py",
+    ".github/workflows/ci.yml",
+    ".gitignore",
+    "README.md",
+    "tasks/pilot-task.json",
+    "research/.gitkeep",
+    "reports/.gitkeep"
+  ],
+  "demonstrated": "Implementation files listed in Artifacts exist in this repo; unit test and pilot gate outcomes are recorded in Gate results and in research/agent-workflow-implementation/audit-report.json from the pilot run.",
+  "projected": "Combined structural and source-grounding gates may reduce rework and increase audit coverage across future runs. Not measured: requires repeated pilot runs with pass/fail and rework counts.",
+  "evidenceLimits": "AxiomHive and Cerberus archive contents were unavailable (see evidence row 3), so templates, validators, catalog, and runner are new stdlib implementations of the plan's described logic, not the archives' modules. Literal archive extraction, manifest verification, hygiene retirement inside AxiomHive, and merging of the archives' CI workflows remain blocked until the archives are provided.",
+  "remainingRisks": [
+    "Archive-based claims remain unverified until the archives are extracted and inspected",
+    "Pilot is a single run (n=1); gate metrics cannot yet support trend claims"
+  ]
+}

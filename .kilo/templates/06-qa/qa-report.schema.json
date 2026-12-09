@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qa-report.schema.json",
+  "title": "QA Report",
+  "type": "object",
+  "required": [
+    "run_id",
+    "gate",
+    "status",
+    "acceptance_results",
+    "defects",
+    "validation",
+    "packet"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gate": {
+      "const": "G5"
+    },
+    "status": {
+      "enum": ["PASS", "FAIL"]
+    },
+    "acceptance_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["criterion_id", "status", "evidence"],
+        "properties": {
+          "criterion_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": ["PASS", "FAIL", "NOT_TESTED"]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "defects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "description", "handoff_to"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "severity": {
+            "enum": ["BLOCKING", "HIGH", "MEDIUM", "LOW"]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "handoff_to": {
+            "const": "DEV"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "validation": {
+      "type": "object",
+      "required": ["affected_tests", "regression_tests"],
+      "properties": {
+        "affected_tests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "regression_tests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "packet": {
+      "type": "object",
+      "required": ["artifact_paths", "handoff_to"],
+      "properties": {
+        "artifact_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "handoff_to": {
+          "enum": ["ORCH", "USER"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_attempts": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "FAIL"
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "defects": {
+            "minItems": 1
+          }
+        },
+        "required": ["attempt", "max_attempts"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "PASS"
+          }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "defects": {
+            "maxItems": 0
+          },
+          "packet": {
+            "properties": {
+              "handoff_to": {
+                "const": "ORCH"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

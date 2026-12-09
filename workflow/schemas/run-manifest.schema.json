@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "run-manifest.schema.json",
+  "title": "Run manifest (plan section 7)",
+  "type": "object",
+  "required": ["task_id", "run_id", "state", "artifacts", "gates", "handoffs", "counters"],
+  "additionalProperties": true,
+  "properties": {
+    "task_id": {"type": "string", "minLength": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "state": {
+      "enum": [
+        "RECEIVED", "INTAKE_REVIEW", "READY_FOR_RESEARCH", "RESEARCHING",
+        "VERIFYING", "SYNTHESIZED", "DEV_PLANNING", "DEVELOPING", "QA",
+        "DELIVERY", "DONE", "DONE_WITH_GAPS", "NEEDS_INPUT", "BLOCKED",
+        "FAILED_RETRYABLE", "FAILED_TERMINAL", "CANCELLED"
+      ]
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "stage", "owner_role"],
+        "additionalProperties": true
+      }
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["gate_id", "passed", "approver"],
+        "additionalProperties": true
+      }
+    },
+    "handoffs": {"type": "object"},
+    "counters": {"type": "object"}
+  }
+}
