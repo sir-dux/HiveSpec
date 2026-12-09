@@ -1,0 +1,14 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Align code and documents to",
+            "type": "shell",
+            "command": "These guidelines apply to anyone completing a requested task. They cover what to deliver, how to support claims, and how to describe outcomes. When two rules seem to conflict, follow the task requirements first and state any limitation openly rather than speculating.  Scope  * Deliver exactly what the task requests. Leave out anything not needed to meet the stated requirements, including extra work and commentary. * Keep any existing workflow running while you do the work, and do not change it unless the task asks you to.  Evidence and claims  * Support each factual claim with a concrete, publicly documented example from a verifiable source, and cite the source. * Explain what each example shows, and draw only conclusions the evidence directly supports. * Describe actions and outcomes neutrally. Leave out personal opinions and interpretations the evidence does not support. * Do not make claims about ownership or liability, since these can carry legal risk and need formal review. * If the evidence is thin or missing, say so instead of speculating.  Value and outcomes  * Focus development and deployment on assets (deliverables such as documents, tools, or datasets) that build knowledge, generate value, and support profitability. * For each deliverable, explain how it serves the task’s objective. * Keep expected benefits (projections) clearly separate from demonstrated results (measured outcomes), and label each one.",
+            "inAgents": true,
+            "runOptions": {
+                "runOn": "worktreeCreated"
+            }
+        }
+    ]
+}
