@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "project_name": "Axiom Hive reference workspace",
+  "objective": "Preserve source, evidence, interpretation, and approval lineage.",
+  "supplied_requirements": [
+    "Use Flask and SQLite",
+    "Require review before execution"
+  ],
+  "constraints": [
+    "Local-first"
+  ],
+  "dependencies": [
+    "Python 3.12"
+  ],
+  "acceptance_criteria": [
+    "An unapproved step cannot execute"
+  ],
+  "role_needs": [
+    "approver",
+    "reviewer"
+  ],
+  "terminology": {
+    "approval": "A recorded human decision for an exact step scope"
+  },
+  "unresolved_items": [
+    "Deployment target"
+  ],
+  "source_references": [],
+  "authorization_gates": [
+    {
+      "gate": "development_authorization",
+      "state": "not_requested",
+      "authorized_by": null,
+      "rationale": "Not supplied",
+      "recorded_at": null
+    }
+  ]
+}

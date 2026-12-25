@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Initial setup | Axiom Hive{% endblock %}
+{% block content %}
+  <section class="narrow">
+    <h1>Create the first local operator</h1>
+    <p>
+      This profile is for local accountability and role checks. It is not a password or
+      protection against another trusted-machine user.
+    </p>
+    <form method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label for="name">Operator display name</label>
+      <input id="name" name="name" required autocomplete="off">
+      <p>The first profile receives the local <code>admin</code> role.</p>
+      <button type="submit">Create profile</button>
+    </form>
+  </section>
+{% endblock %}

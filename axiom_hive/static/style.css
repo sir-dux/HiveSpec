@@ -1,0 +1,191 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #172033;
+  background: #f1f5f9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem 1.5rem;
+  color: #fff;
+  background: #172554;
+}
+
+header .tagline {
+  flex: 1;
+}
+
+header nav {
+  display: flex;
+  gap: 1rem;
+}
+
+header a {
+  color: #fff;
+}
+
+.brand {
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+main {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+section,
+details,
+.messages {
+  margin-bottom: 1.25rem;
+  padding: 1.25rem;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.6rem;
+}
+
+details {
+  padding-top: 0.75rem;
+}
+
+summary {
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+article {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+form:not(.inline) {
+  display: grid;
+  gap: 0.8rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 650;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid #94a3b8;
+  border-radius: 0.35rem;
+}
+
+button {
+  width: fit-content;
+  padding: 0.55rem 0.9rem;
+  color: #fff;
+  background: #1d4ed8;
+  border: 0;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+.link-button {
+  margin-left: 0.5rem;
+  padding: 0.2rem 0.4rem;
+  color: #fff;
+  background: transparent;
+  text-decoration: underline;
+}
+
+pre,
+code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+pre {
+  max-width: 100%;
+  padding: 0.8rem;
+  overflow: auto;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+blockquote {
+  margin-left: 0;
+  padding-left: 1rem;
+  border-left: 0.25rem solid #94a3b8;
+}
+
+.metrics,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+}
+
+.metrics article {
+  display: grid;
+  border: 0;
+}
+
+.metrics strong {
+  font-size: 2rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  color: #312e81;
+  background: #e0e7ff;
+  border-radius: 1rem;
+}
+
+.event {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.narrow {
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
+.error {
+  color: #991b1b;
+}
+
+.messages {
+  color: #7c2d12;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+@media (max-width: 45rem) {
+  header .tagline {
+    flex-basis: 100%;
+  }
+}

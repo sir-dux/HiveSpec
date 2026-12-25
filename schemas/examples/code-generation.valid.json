@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "objective": "Add a strict source-index schema",
+  "target_repository": "axiom-hive",
+  "target_paths": [
+    "axiom_hive/schemas"
+  ],
+  "supplied_requirements": [
+    "Reject unstated fields"
+  ],
+  "constraints": [
+    "No unstated network access"
+  ],
+  "dependencies": [],
+  "exclusions": [
+    "Generic command execution"
+  ],
+  "steps": [
+    {
+      "action": "Add schema",
+      "method": "Implement and test a strict Pydantic model",
+      "objective": "Validate source-index records",
+      "requires_approval": true
+    }
+  ],
+  "test_and_acceptance_criteria": [
+    "Malformed records are rejected"
+  ],
+  "documentation_obligations": [
+    "Document validation examples"
+  ],
+  "source_references": [],
+  "unresolved_items": [
+    "Human approver is not supplied"
+  ],
+  "human_approver": null,
+  "approval_state": "not_requested",
+  "authorization_gates": []
+}

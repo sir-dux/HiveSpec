@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Axiom Hive{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="{{ url_for('web.index') }}">Axiom Hive</a>
+      <span class="tagline">Local evidence and approval workspace</span>
+      {% if current_operator %}
+        <nav aria-label="Primary">
+          <a href="{{ url_for('web.projects') }}">Projects</a>
+          <a href="{{ url_for('web.audit') }}">Audit</a>
+        </nav>
+        <form class="inline" method="post" action="{{ url_for('web.clear_operator') }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <span>Operator: {{ current_operator.name }}</span>
+          <button type="submit" class="link-button">Switch</button>
+        </form>
+      {% endif %}
+    </header>
+    <main>
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <div class="messages" role="status">
+            {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

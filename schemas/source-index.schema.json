@@ -1,0 +1,109 @@
+{
+  "$id": "https://axiom-hive.local/schemas/source-index.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "access_status": {
+      "enum": [
+        "available",
+        "partial",
+        "unavailable",
+        "not_attempted"
+      ],
+      "title": "Access Status",
+      "type": "string"
+    },
+    "currency": {
+      "minLength": 1,
+      "title": "Currency",
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "locator": {
+      "minLength": 1,
+      "title": "Locator",
+      "type": "string"
+    },
+    "methodology": {
+      "enum": [
+        "executed_test",
+        "formal_specification",
+        "observational_record",
+        "assertion"
+      ],
+      "title": "Methodology",
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "primary",
+        "standards_body",
+        "peer_reviewed",
+        "internal_record",
+        "secondary_commentary"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "recorded_at": {
+      "format": "date-time",
+      "title": "Recorded At",
+      "type": "string"
+    },
+    "relevance": {
+      "minLength": 1,
+      "title": "Relevance",
+      "type": "string"
+    },
+    "repository_visibility": {
+      "enum": [
+        "public",
+        "private",
+        "trade_secret",
+        "not_supplied"
+      ],
+      "title": "Repository Visibility",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "support_fidelity": {
+      "enum": [
+        "explicit",
+        "partial",
+        "not_applicable",
+        "contradicted"
+      ],
+      "title": "Support Fidelity",
+      "type": "string"
+    },
+    "title": {
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "locator",
+    "provenance",
+    "currency",
+    "methodology",
+    "relevance",
+    "support_fidelity",
+    "repository_visibility",
+    "access_status",
+    "recorded_at"
+  ],
+  "title": "SourceIndexRecord",
+  "type": "object"
+}

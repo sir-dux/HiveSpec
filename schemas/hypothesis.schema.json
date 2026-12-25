@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "SourceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "minLength": 1,
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "title": "Locator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "locator"
+      ],
+      "title": "SourceReference",
+      "type": "object"
+    },
+    "VerificationCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence_reference": {
+          "default": "",
+          "title": "Evidence Reference",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail",
+            "not_run"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "outcome"
+      ],
+      "title": "VerificationCheck",
+      "type": "object"
+    }
+  },
+  "$id": "https://axiom-hive.local/schemas/hypothesis.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assumptions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "contradictions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Contradictions",
+      "type": "array"
+    },
+    "human_review_disposition": {
+      "default": "not_requested",
+      "enum": [
+        "not_requested",
+        "pending",
+        "accepted",
+        "rejected"
+      ],
+      "title": "Human Review Disposition",
+      "type": "string"
+    },
+    "non_confirming_evidence": {
+      "items": {
+        "$ref": "#/$defs/SourceReference"
+      },
+      "title": "Non Confirming Evidence",
+      "type": "array"
+    },
+    "practical_risks": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Practical Risks",
+      "type": "array"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "scope": {
+      "minLength": 1,
+      "title": "Scope",
+      "type": "string"
+    },
+    "state": {
+      "default": "unresolved",
+      "enum": [
+        "supported",
+        "unresolved",
+        "rejected"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "statement": {
+      "minLength": 1,
+      "title": "Statement",
+      "type": "string"
+    },
+    "supporting_evidence": {
+      "items": {
+        "$ref": "#/$defs/SourceReference"
+      },
+      "title": "Supporting Evidence",
+      "type": "array"
+    },
+    "unresolved_items": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unresolved Items",
+      "type": "array"
+    },
+    "verification_checks": {
+      "items": {
+        "$ref": "#/$defs/VerificationCheck"
+      },
+      "title": "Verification Checks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "statement",
+    "scope"
+  ],
+  "title": "HypothesisRecord",
+  "type": "object"
+}

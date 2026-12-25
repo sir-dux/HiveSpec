@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ workflow.name }} | Axiom Hive{% endblock %}
+{% block content %}
+  <section>
+    <h1>{{ workflow.name }}</h1>
+    <p>{{ workflow.purpose }}</p>
+    <span class="badge">{{ workflow.state }} v{{ workflow.version }}</span>
+  </section>
+  <section>
+    <h2>Ordered steps</h2>
+    {% for step in workflow.steps %}
+      <article>
+        <h3>{{ loop.index }}. {{ step.action }}</h3>
+        <p><strong>Method:</strong> {{ step.method }}</p>
+        <p><strong>Effect:</strong> {{ step.objective }}</p>
+        <p><strong>Required approval role:</strong> {{ step.required_role }}</p>
+        <p><strong>Adapter:</strong> {{ step.adapter }}</p>
+        <pre>{{ step.input_schema|tojson(indent=2) }}</pre>
+      </article>
+    {% endfor %}
+  </section>
+  {% if workflow.state == "draft" %}
+    <section>
+      <h2>Review and publish</h2>
+      <form method="post" action="{{ url_for('web.publish_workflow', workflow_id=workflow.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <label>Review rationale <textarea name="rationale" rows="4" required></textarea></label>
+        <button type="submit">Publish reviewed workflow</button>
+      </form>
+    </section>
+  {% else %}
+    <section>
+      <h2>Start task run</h2>
+      <form method="post" action="{{ url_for('web.start_run', workflow_id=workflow.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <label>Step inputs as JSON keyed by position</label>
+        <textarea name="step_inputs" rows="10" required>{
+{% for step in workflow.steps %}  "{{ step.position }}": {}{{ "," if not loop.last else "" }}
+{% endfor %}}</textarea>
+        <button type="submit">Request task run</button>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}

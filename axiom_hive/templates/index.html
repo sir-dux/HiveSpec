@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Axiom Hive{% endblock %}
+{% block content %}
+  <section>
+    <h1>Workspace dashboard</h1>
+    <p>Axiom Hive supports records and review; it does not grant independent authority.</p>
+    <div class="metrics">
+      <article><strong>{{ project_count }}</strong><span>Projects</span></article>
+      <article><strong>{{ evidence_count }}</strong><span>Evidence records</span></article>
+      <article><strong>{{ claim_count }}</strong><span>Claims</span></article>
+      <article><strong>{{ pending_steps|length }}</strong><span>Awaiting approval</span></article>
+    </div>
+  </section>
+
+  <section>
+    <h2>Steps awaiting human review</h2>
+    {% for step in pending_steps %}
+      <p>
+        <a href="{{ url_for('web.task_run_detail', task_run_id=step.task_run_id) }}">
+          {{ step.workflow_step.action }}
+        </a>
+        in task {{ step.task_run_id }}.
+      </p>
+    {% else %}
+      <p>None.</p>
+    {% endfor %}
+  </section>
+
+  <section>
+    <h2>Recent audit events</h2>
+    {% for event in recent_events %}
+      <article class="event">
+        <strong>{{ event.action }}</strong>
+        <span>{{ event.actor_type }}</span>
+        <code>{{ event.created_at }}</code>
+      </article>
+    {% else %}
+      <p>No audit events.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

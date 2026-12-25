@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "WorkflowStepDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "adapter": {
+          "minLength": 1,
+          "title": "Adapter",
+          "type": "string"
+        },
+        "allow_self_approval": {
+          "default": false,
+          "title": "Allow Self Approval",
+          "type": "boolean"
+        },
+        "input_schema": {
+          "additionalProperties": true,
+          "title": "Input Schema",
+          "type": "object"
+        },
+        "method": {
+          "minLength": 1,
+          "title": "Method",
+          "type": "string"
+        },
+        "objective": {
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "required_role": {
+          "default": "approver",
+          "enum": [
+            "reviewer",
+            "approver",
+            "executor",
+            "admin"
+          ],
+          "title": "Required Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "method",
+        "objective",
+        "adapter"
+      ],
+      "title": "WorkflowStepDefinition",
+      "type": "object"
+    }
+  },
+  "$id": "https://axiom-hive.local/schemas/workflow.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "purpose": {
+      "minLength": 1,
+      "title": "Purpose",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/WorkflowStepDefinition"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Steps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "purpose",
+    "steps"
+  ],
+  "title": "WorkflowDefinition",
+  "type": "object"
+}

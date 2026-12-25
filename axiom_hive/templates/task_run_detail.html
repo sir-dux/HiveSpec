@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Task run | Axiom Hive{% endblock %}
+{% block content %}
+  <section>
+    <h1>{{ task_run.workflow.name }}</h1>
+    <p><strong>Status:</strong> {{ task_run.status }}</p>
+    <p><strong>Requested by:</strong> {{ task_run.requester.name }}</p>
+    <p><strong>Workflow version:</strong> {{ task_run.workflow_version }}</p>
+  </section>
+  {% for step in task_run.step_runs %}
+    <section>
+      <h2>{{ step.position }}. {{ step.workflow_step.action }}</h2>
+      <p><strong>Method:</strong> {{ step.workflow_step.method }}</p>
+      <p><strong>Effect:</strong> {{ step.workflow_step.objective }}</p>
+      <p><strong>Attempt:</strong> {{ step.attempt }}</p>
+      <p><strong>State:</strong> <span class="badge">{{ step.state }}</span></p>
+      <h3>Approved scope inputs</h3>
+      <pre>{{ step.inputs|tojson(indent=2) }}</pre>
+
+      {% if step.state == "awaiting_approval" %}
+        <form method="post" action="{{ url_for('web.approve_step', step_run_id=step.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <label>Human decision rationale <textarea name="rationale" rows="4" required></textarea></label>
+          <label>Decision
+            <select name="decision">
+              <option value="approved">Approve exact scope</option>
+              <option value="rejected">Reject exact scope</option>
+            </select>
+          </label>
+          <button type="submit">Record human decision</button>
+        </form>
+      {% elif step.state == "approved" %}
+        <form method="post" action="{{ url_for('web.execute_step', step_run_id=step.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit">Execute approved local adapter</button>
+        </form>
+      {% elif step.state == "failed" %}
+        <p class="error">{{ step.error }}</p>
+        <form method="post" action="{{ url_for('web.retry_step', step_run_id=step.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit">Request a new approval attempt</button>
+        </form>
+      {% elif step.state == "completed" %}
+        <pre>{{ step.result|tojson(indent=2) }}</pre>
+      {% endif %}
+
+      <h3>Human approval records</h3>
+      {% for approval in approvals if approval.step_run_id == step.id %}
+        <p>{{ approval.decision }} by {{ approval.approver.name }}: {{ approval.rationale }}</p>
+      {% else %}
+        <p>None.</p>
+      {% endfor %}
+    </section>
+  {% endfor %}
+{% endblock %}

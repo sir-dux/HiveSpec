@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "statement": "A strict approval fingerprint blocks changed inputs.",
+  "scope": "The local workflow transition service.",
+  "state": "unresolved",
+  "supporting_evidence": [],
+  "non_confirming_evidence": [],
+  "contradictions": [],
+  "assumptions": [
+    "The configured adapter is available"
+  ],
+  "verification_checks": [
+    {
+      "description": "Change inputs after approval",
+      "outcome": "not_run",
+      "evidence_reference": ""
+    }
+  ],
+  "practical_risks": [],
+  "unresolved_items": [
+    "Execution of the acceptance test is not yet recorded"
+  ],
+  "human_review_disposition": "not_requested"
+}

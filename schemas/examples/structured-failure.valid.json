@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "error_type": "source_access",
+  "location": "research step 2",
+  "cause": "The source endpoint returned a read error.",
+  "impact": "Claims that depend on the source remain unresolved.",
+  "recovery_action": "HUMAN_REVIEW",
+  "claim_dependencies_blocked": [
+    "claim-reference"
+  ]
+}

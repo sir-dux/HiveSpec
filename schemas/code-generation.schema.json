@@ -1,0 +1,288 @@
+{
+  "$defs": {
+    "AuthorizationGate": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "authorized_by": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "rationale": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "recorded_at": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "authorized_by",
+              "rationale",
+              "recorded_at"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "authorized_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Authorized By"
+        },
+        "gate": {
+          "enum": [
+            "research_authorization",
+            "analysis_authorization",
+            "development_authorization",
+            "execution_authorization",
+            "release_authorization"
+          ],
+          "title": "Gate",
+          "type": "string"
+        },
+        "rationale": {
+          "default": "",
+          "title": "Rationale",
+          "type": "string"
+        },
+        "recorded_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recorded At"
+        },
+        "state": {
+          "enum": [
+            "not_requested",
+            "pending",
+            "approved",
+            "rejected"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate",
+        "state"
+      ],
+      "title": "AuthorizationGate",
+      "type": "object"
+    },
+    "ImplementationStep": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "method": {
+          "minLength": 1,
+          "title": "Method",
+          "type": "string"
+        },
+        "objective": {
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "requires_approval": {
+          "const": true,
+          "default": true,
+          "title": "Requires Approval",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "method",
+        "objective"
+      ],
+      "title": "ImplementationStep",
+      "type": "object"
+    },
+    "SourceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "minLength": 1,
+          "title": "Category",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "locator": {
+          "minLength": 1,
+          "title": "Locator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "locator"
+      ],
+      "title": "SourceReference",
+      "type": "object"
+    }
+  },
+  "$id": "https://axiom-hive.local/schemas/code-generation.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "approval_state": {
+      "default": "not_requested",
+      "enum": [
+        "not_requested",
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "title": "Approval State",
+      "type": "string"
+    },
+    "authorization_gates": {
+      "items": {
+        "$ref": "#/$defs/AuthorizationGate"
+      },
+      "title": "Authorization Gates",
+      "type": "array"
+    },
+    "constraints": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "dependencies": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "documentation_obligations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Documentation Obligations",
+      "type": "array"
+    },
+    "exclusions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Exclusions",
+      "type": "array"
+    },
+    "human_approver": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Human Approver"
+    },
+    "objective": {
+      "minLength": 1,
+      "title": "Objective",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_references": {
+      "items": {
+        "$ref": "#/$defs/SourceReference"
+      },
+      "title": "Source References",
+      "type": "array"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/ImplementationStep"
+      },
+      "minItems": 1,
+      "title": "Steps",
+      "type": "array"
+    },
+    "supplied_requirements": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Supplied Requirements",
+      "type": "array"
+    },
+    "target_paths": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Target Paths",
+      "type": "array"
+    },
+    "target_repository": {
+      "minLength": 1,
+      "title": "Target Repository",
+      "type": "string"
+    },
+    "test_and_acceptance_criteria": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Test And Acceptance Criteria",
+      "type": "array"
+    },
+    "unresolved_items": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unresolved Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "objective",
+    "target_repository",
+    "steps"
+  ],
+  "title": "CodeGenerationRequest",
+  "type": "object"
+}

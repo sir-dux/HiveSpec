@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Audit | Axiom Hive{% endblock %}
+{% block content %}
+  <section>
+    <h1>Audit history</h1>
+    <p>Human and software events are shown separately and are not interchangeable.</p>
+    {% for event in events %}
+      <article class="event">
+        <h2>{{ event.action }}</h2>
+        <p><strong>Actor type:</strong> {{ event.actor_type }}</p>
+        <p><strong>Target:</strong> {{ event.target_kind }} {{ event.target_id }}</p>
+        <p><strong>Correlation:</strong> <code>{{ event.correlation_id }}</code></p>
+        <pre>{{ event.details|tojson(indent=2) }}</pre>
+        <time>{{ event.created_at }}</time>
+      </article>
+    {% else %}
+      <p>No events.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

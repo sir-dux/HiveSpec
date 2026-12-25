@@ -1,0 +1,374 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} | Axiom Hive{% endblock %}
+{% block content %}
+  <section>
+    <h1>{{ project.name }}</h1>
+    <p>{{ project.purpose or "Purpose not supplied." }}</p>
+    <span class="badge">{{ project.status }}</span>
+  </section>
+
+  <details open>
+    <summary>Project requirements</summary>
+    <form method="post" action="{{ url_for('web.add_requirements', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label for="requirements">Requirements JSON</label>
+      <textarea id="requirements" name="requirements" rows="10" required>{
+  "project_name": "{{ project.name }}",
+  "objective": "",
+  "supplied_requirements": [],
+  "constraints": [],
+  "dependencies": [],
+  "acceptance_criteria": [],
+  "role_needs": [],
+  "terminology": {},
+  "unresolved_items": [],
+  "source_references": []
+}</textarea>
+      <button type="submit">Add requirements version</button>
+    </form>
+    {% for record in requirements %}
+      <article>
+        <strong>Version {{ record.version }}</strong>
+        <pre>{{ record.data|tojson(indent=2) }}</pre>
+      </article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Source evidence</summary>
+    <form method="post" action="{{ url_for('web.add_evidence', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <div class="grid">
+        <label>Title <input name="title" required></label>
+        <label>Source kind <input name="source_kind" required placeholder="official-document"></label>
+      </div>
+      <label>Source locator <input name="source_locator" required></label>
+      <label>Source text <textarea name="source_text" rows="7" required></textarea></label>
+      <label>Provenance notes <textarea name="provenance_notes" rows="3"></textarea></label>
+      <button type="submit">Add source evidence</button>
+    </form>
+    {% for item in evidence %}
+      <article>
+        <h3>{{ item.title }}</h3>
+        <p><strong>Source:</strong> {{ item.source_kind }} — {{ item.source_locator }}</p>
+        <blockquote>{{ item.source_text }}</blockquote>
+        <p><span class="badge">{{ item.verification_state }}</span> Hash: <code>{{ item.content_hash }}</code></p>
+        <form method="post" action="{{ url_for('web.verify_evidence', evidence_id=item.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <label>Verification state
+            <select name="state">
+              <option>unverified</option><option>verified</option>
+              <option>disputed</option><option>outdated</option>
+            </select>
+          </label>
+          <label>Review notes <textarea name="notes" rows="2" required></textarea></label>
+          <button type="submit">Record review</button>
+        </form>
+      </article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Claims and interpretations</summary>
+    <form method="post" action="{{ url_for('web.add_claim', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label>Claim statement <textarea name="statement" rows="3" required></textarea></label>
+      <label>Interpretation, separate from the source <textarea name="interpretation" rows="3"></textarea></label>
+      <label>Uncertainty or unresolved material <textarea name="uncertainty" rows="2"></textarea></label>
+      <fieldset>
+        <legend>Supporting evidence</legend>
+        {% for item in evidence %}
+          <label><input type="checkbox" name="evidence_ids" value="{{ item.id }}"> {{ item.title }}</label>
+        {% else %}
+          <p>Add evidence before linking a claim.</p>
+        {% endfor %}
+      </fieldset>
+      <button type="submit">Add claim</button>
+    </form>
+    {% for claim in claims %}
+      <article>
+        <h3>{{ claim.statement }}</h3>
+        <p><strong>Interpretation:</strong> {{ claim.interpretation or "Not supplied." }}</p>
+        <p><strong>Uncertainty:</strong> {{ claim.uncertainty or "Not supplied." }}</p>
+        <span class="badge">{{ claim.status }}</span>
+        <form method="post" action="{{ url_for('web.propose_claim_correction', claim_id=claim.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <label>Proposed replacement <textarea name="proposed_replacement" rows="3"></textarea></label>
+          <label>Reason <textarea name="reason" rows="2"></textarea></label>
+          <label>Evidence reference <input name="evidence_reference"></label>
+          <button type="submit">Propose correction</button>
+        </form>
+        {% for correction in corrections if correction.target_id == claim.id %}
+          <p>
+            <strong>Correction {{ correction.state }}:</strong>
+            {{ correction.proposed_replacement }}
+          </p>
+          {% if correction.state == "proposed" %}
+            <form method="post" action="{{ url_for('web.review_correction', correction_id=correction.id) }}">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <label>Decision
+                <select name="decision">
+                  <option value="accept">Accept correction</option>
+                  <option value="reject">Reject correction</option>
+                </select>
+              </label>
+              <button type="submit">Record review decision</button>
+            </form>
+          {% endif %}
+        {% endfor %}
+      </article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Workflows and task runs</summary>
+    <form method="post" action="{{ url_for('web.create_workflow', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label for="workflow">Workflow JSON</label>
+      <textarea id="workflow" name="workflow" rows="14" required>{
+  "name": "Review a bounded task",
+  "purpose": "Review one scoped task before local execution.",
+  "steps": [
+    {
+      "action": "Record scope",
+      "method": "Record an approved, non-destructive local note.",
+      "objective": "Preserve the approved scope.",
+      "required_role": "approver",
+      "adapter": "record_note",
+      "input_schema": {
+        "type": "object",
+        "properties": {"note": {"type": "string", "minLength": 1}},
+        "required": ["note"],
+        "additionalProperties": false
+      },
+      "allow_self_approval": false
+    }
+  ]
+}</textarea>
+      <button type="submit">Create draft workflow</button>
+    </form>
+    {% for workflow in workflows %}
+      <article>
+        <h3><a href="{{ url_for('web.workflow_detail', workflow_id=workflow.id) }}">{{ workflow.name }}</a></h3>
+        <span class="badge">{{ workflow.state }} v{{ workflow.version }}</span>
+      </article>
+    {% endfor %}
+    {% for run in task_runs %}
+      <article>
+        <h3><a href="{{ url_for('web.task_run_detail', task_run_id=run.id) }}">{{ run.workflow.name }}</a></h3>
+        <span class="badge">{{ run.status }}</span>
+      </article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Source index, hypotheses, and failure records</summary>
+    <form method="post" action="{{ url_for('web.add_source_index', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label>Source-index JSON</label>
+      <textarea name="record" rows="12">{
+  "title": "",
+  "locator": "",
+  "provenance": "primary",
+  "currency": "",
+  "methodology": "formal_specification",
+  "relevance": "",
+  "limitations": [],
+  "support_fidelity": "explicit",
+  "repository_visibility": "not_supplied",
+  "access_status": "not_attempted",
+  "recorded_at": "2026-01-01T00:00:00Z"
+}</textarea>
+      <button type="submit">Add source-index record</button>
+    </form>
+    <form method="post" action="{{ url_for('web.add_hypothesis', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label>Hypothesis JSON</label>
+      <textarea name="record" rows="10">{
+  "statement": "",
+  "scope": "",
+  "state": "unresolved",
+  "supporting_evidence": [],
+  "non_confirming_evidence": [],
+  "contradictions": [],
+  "assumptions": [],
+  "verification_checks": [],
+  "practical_risks": [],
+  "unresolved_items": [],
+  "human_review_disposition": "not_requested"
+}</textarea>
+      <button type="submit">Add hypothesis</button>
+    </form>
+    <form method="post" action="{{ url_for('web.add_failure', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label>Structured failure JSON</label>
+      <textarea name="record" rows="8">{
+  "error_type": "validation",
+  "location": "",
+  "cause": "",
+  "impact": "",
+  "recovery_action": "HUMAN_REVIEW",
+  "claim_dependencies_blocked": []
+}</textarea>
+      <button type="submit">Record failure</button>
+    </form>
+    {% for item in source_records %}
+      <article><strong>{{ item.data.title }}</strong><pre>{{ item.data|tojson(indent=2) }}</pre></article>
+    {% endfor %}
+    {% for hypothesis in hypotheses %}
+      <article><strong>{{ hypothesis.data.statement }}</strong><span class="badge">{{ hypothesis.state }}</span></article>
+    {% endfor %}
+    {% for failure in failure_records %}
+      <article><strong>{{ failure.data.error_type }}</strong><pre>{{ failure.data|tojson(indent=2) }}</pre></article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Chronology and coordination</summary>
+    <form method="post" action="{{ url_for('web.add_coordination', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label>Section
+        <select name="section">{% for value in "ABCDEF" %}<option>{{ value }}</option>{% endfor %}</select>
+      </label>
+      <label>Title <input name="title" required></label>
+      <label>Body <textarea name="body" rows="5" required></textarea></label>
+      <label>References JSON <textarea name="references" rows="3">[]</textarea></label>
+      <label>Unresolved <textarea name="unresolved" rows="2"></textarea></label>
+      <button type="submit">Add chronological coordination record</button>
+    </form>
+    {% for record in coordination_records %}
+      <article>
+        <h3>{{ record.section }} — {{ record.title }}</h3>
+        <p>{{ record.body }}</p>
+        <p><strong>Unresolved:</strong> {{ record.unresolved or "None supplied." }}</p>
+      </article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Classification systems</summary>
+    <form method="post" action="{{ url_for('web.add_classification', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="target_kind" value="project">
+      <input type="hidden" name="target_id" value="{{ project.id }}">
+      <label>Tag system
+        <select name="tag_system">
+          <option>discussion_summary</option>
+          <option>workforce_spec</option>
+          <option>save_preference</option>
+          <option>information_structuring</option>
+        </select>
+      </label>
+      <label>Tag value <input name="tag_value" required></label>
+      <label>Description <textarea name="description" rows="2"></textarea></label>
+      <label>Source reference <input name="source_reference"></label>
+      <button type="submit">Add classification</button>
+    </form>
+    {% for item in classifications %}
+      <p><span class="badge">{{ item.tag_system }} / {{ item.tag_value }}</span> {{ item.description }}</p>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Code-generation records</summary>
+    <form method="post" action="{{ url_for('web.add_code_generation', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label>Code-generation JSON</label>
+      <textarea name="record" rows="12">{
+  "objective": "",
+  "target_repository": "",
+  "target_paths": [],
+  "supplied_requirements": [],
+  "constraints": [],
+  "dependencies": [],
+  "exclusions": [],
+  "steps": [
+    {
+      "action": "",
+      "method": "",
+      "objective": "",
+      "requires_approval": true
+    }
+  ],
+  "test_and_acceptance_criteria": [],
+  "documentation_obligations": [],
+  "source_references": [],
+  "unresolved_items": [],
+  "human_approver": null,
+  "approval_state": "not_requested",
+  "authorization_gates": []
+}</textarea>
+      <button type="submit">Add code-generation version</button>
+    </form>
+    {% for record in code_generation_records %}
+      <article><strong>Version {{ record.version }}</strong><pre>{{ record.data|tojson(indent=2) }}</pre></article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Technical reviews</summary>
+    <form method="post" action="{{ url_for('web.add_review', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <div class="grid">
+        <label>Target kind
+          <select name="target_kind">
+            <option>project</option><option>evidence</option><option>claim</option>
+            <option>workflow</option><option>task_run</option><option>step_run</option>
+            <option>project_requirements</option><option>evaluation</option>
+            <option>source_index</option><option>hypothesis</option>
+            <option>failure_record</option>
+          </select>
+        </label>
+        <label>Target ID <input name="target_id" required></label>
+      </div>
+      <label>Findings <textarea name="findings" rows="4"></textarea></label>
+      <label>Checks JSON <textarea name="checks" rows="3">[]</textarea></label>
+      <label>Recommendation <textarea name="recommendation" rows="3"></textarea></label>
+      <button type="submit">Record review</button>
+    </form>
+    {% for review in reviews %}
+      <article>
+        <h3>{{ review.target_kind }} review</h3>
+        <p>{{ review.findings }}</p>
+        <p><strong>Recommendation:</strong> {{ review.recommendation }}</p>
+      </article>
+    {% endfor %}
+  </details>
+
+  <details>
+    <summary>Optional fixture evaluation</summary>
+    {% if evaluations_enabled %}
+      <form method="post" action="{{ url_for('web.add_evaluation', project_id=project.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <label>Evaluation JSON</label>
+        <textarea name="record" rows="10">{
+  "model_identifier": "fixture-model",
+  "prompt_reference": "fixture://prompt",
+  "input_data": {"candidate_output": ""},
+  "rubric": {},
+  "provider": "fixture"
+}</textarea>
+        <button type="submit">Run local fixture evaluation</button>
+      </form>
+    {% else %}
+      <p>The fixture evaluator is disabled by configuration. It is never a human decision.</p>
+    {% endif %}
+    {% for evaluation in evaluations %}
+      <article>
+        <h3>{{ evaluation.model_identifier }}</h3>
+        <pre>{{ evaluation.output }}</pre>
+        <span class="badge">{{ evaluation.review_state }}</span>
+        {% if evaluation.review_state == "pending" %}
+          <form method="post" action="{{ url_for('web.review_evaluation', evaluation_id=evaluation.id) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <label>Decision
+              <select name="state"><option>approved</option><option>rejected</option></select>
+            </label>
+            <label>Notes <textarea name="notes" rows="2" required></textarea></label>
+            <button type="submit">Record evaluation review</button>
+          </form>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </details>
+{% endblock %}

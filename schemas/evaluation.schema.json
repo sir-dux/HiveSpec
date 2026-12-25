@@ -1,0 +1,43 @@
+{
+  "$id": "https://axiom-hive.local/schemas/evaluation.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "input_data": {
+      "additionalProperties": true,
+      "title": "Input Data",
+      "type": "object"
+    },
+    "model_identifier": {
+      "minLength": 1,
+      "title": "Model Identifier",
+      "type": "string"
+    },
+    "prompt_reference": {
+      "minLength": 1,
+      "title": "Prompt Reference",
+      "type": "string"
+    },
+    "provider": {
+      "default": "fixture",
+      "title": "Provider",
+      "type": "string"
+    },
+    "rubric": {
+      "additionalProperties": true,
+      "title": "Rubric",
+      "type": "object"
+    },
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "model_identifier",
+    "prompt_reference"
+  ],
+  "title": "EvaluationRequest",
+  "type": "object"
+}
