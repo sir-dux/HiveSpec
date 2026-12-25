@@ -9,6 +9,12 @@ authorized decision-maker, or establish that a generated result is factually cor
 step can execute only after an active named operator records an approval for its exact inputs and
 step revision.
 
+## Authorship
+
+This repository was created and authored by Nicholas Grossi with GitHub Copilot used as a support
+tool. Human authors retain design and authorship responsibility; GitHub Copilot cannot
+independently create designs or assume human authorship, authority, or final approval.
+
 ## Current scope
 
 The repository implements:
