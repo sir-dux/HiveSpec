@@ -59,6 +59,17 @@ details,
   border-radius: 0.6rem;
 }
 
+.account-menu {
+  min-width: 16rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  color: #172033;
+}
+
+.account-menu form {
+  margin-top: 0.6rem;
+}
+
 details {
   padding-top: 0.75rem;
 }

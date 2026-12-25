@@ -6,7 +6,7 @@ from .common import AuthorizationGate, SourceReference, StrictRecord
 
 
 class ProjectRequirements(StrictRecord):
-    schema_version: str = "1.0"
+    schema_version: Literal["1.0"] = "1.0"
     project_name: str = Field(min_length=1)
     objective: str = Field(min_length=1)
     supplied_requirements: list[str] = Field(default_factory=list)
@@ -21,3 +21,5 @@ class ProjectRequirements(StrictRecord):
     approval_state: Literal["not_requested", "pending", "approved", "rejected"] = (
         "not_requested"
     )
+    human_approver: str | None = None
+    approval_rationale: str = ""

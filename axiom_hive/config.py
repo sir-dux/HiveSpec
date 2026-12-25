@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 class Config:
-    SECRET_KEY = os.environ.get("AXIOM_HIVE_SECRET_KEY", "local-development-only-change-me")
+    SECRET_KEY = os.environ.get("AXIOM_HIVE_SECRET_KEY")
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         "AXIOM_HIVE_DATABASE_URI",
         f"sqlite:///{Path(__file__).resolve().parents[1] / 'instance' / 'axiom-hive.sqlite'}",

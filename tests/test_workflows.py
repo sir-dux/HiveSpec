@@ -70,6 +70,7 @@ def create_published_workflow(workflow_context):
     workflows.publish(
         reviewer.id,
         workflow.id,
+        expected_draft_revision=workflow.draft_revision,
         rationale="The steps, roles, inputs, and outcomes were reviewed.",
     )
     return workflow
@@ -109,6 +110,22 @@ def test_invalid_inputs_do_not_leave_a_partial_task_run(workflow_context):
     assert db.session.query(TaskRun).count() == 0
 
 
+def test_unknown_step_position_is_rejected(workflow_context):
+    workflows, requester, _approver, _reviewer, _project = workflow_context
+    workflow = create_published_workflow(workflow_context)
+
+    with pytest.raises(ValidationError, match="unknown positions"):
+        workflows.start_run(
+            requester.id,
+            workflow.id,
+            step_inputs={
+                "1": {"note": "Scope"},
+                "2": {"note": "Review"},
+                "999": {"note": "Unrequested step"},
+            },
+        )
+
+
 def test_workflow_author_cannot_publish_their_own_definition(workflow_context):
     workflows, requester, _approver, _reviewer, project = workflow_context
     requester.roles = ["contributor", "reviewer", "executor"]
@@ -127,7 +144,109 @@ def test_workflow_author_cannot_publish_their_own_definition(workflow_context):
         workflows.publish(
             requester.id,
             workflow.id,
+            expected_draft_revision=workflow.draft_revision,
             rationale="The author reviewed their own workflow.",
+        )
+
+
+def test_published_workflow_can_create_next_revision(workflow_context):
+    workflows, requester, _approver, reviewer, _project = workflow_context
+    workflow = create_published_workflow(workflow_context)
+
+    revision = workflows.create_revision(requester.id, workflow.id)
+
+    assert revision.version == 2
+    assert revision.state == "draft"
+    assert len(revision.steps) == len(workflow.steps)
+    with pytest.raises(ConflictError, match="draft workflows"):
+        workflows.publish(
+            reviewer.id,
+            workflow.id,
+            expected_draft_revision=workflow.draft_revision,
+            rationale="Already published.",
+        )
+
+    workflows.update_draft(
+        requester.id,
+        revision.id,
+        {
+            "name": "Revised two-step review",
+            "purpose": "A changed bounded revision.",
+            "steps": [
+                step_definition("Revised scope", "Record the revised scope.")
+            ],
+        },
+        expected_draft_revision=revision.draft_revision,
+    )
+    assert revision.name == "Revised two-step review"
+    assert revision.steps[0].action == "Revised scope"
+
+
+def test_admin_editor_cannot_publish_their_own_revision(workflow_context):
+    workflows, requester, _approver, _reviewer, project = workflow_context
+    admin = Operator(name="Editing administrator", roles=["admin"])
+    db.session.add(admin)
+    db.session.commit()
+    workflow = workflows.create_workflow(
+        requester.id,
+        project.id,
+        {
+            "name": "Admin edit",
+            "purpose": "Test definition authorship after edits.",
+            "steps": [step_definition("Original", "Original objective.")],
+        },
+    )
+
+    workflows.update_draft(
+        admin.id,
+        workflow.id,
+        {
+            "name": "Admin edit",
+            "purpose": "Changed by administrator.",
+            "steps": [step_definition("Changed", "Changed objective.")],
+        },
+        expected_draft_revision=workflow.draft_revision,
+    )
+
+    assert workflow.definition_author_id == admin.id
+    with pytest.raises(AuthorizationError, match="independent reviewer"):
+        workflows.publish(
+            admin.id,
+            workflow.id,
+            expected_draft_revision=workflow.draft_revision,
+            rationale="Admin attempted to publish their own edit.",
+        )
+
+
+def test_stale_draft_revision_cannot_be_published(workflow_context):
+    workflows, requester, _approver, reviewer, project = workflow_context
+    workflow = workflows.create_workflow(
+        requester.id,
+        project.id,
+        {
+            "name": "Stale review",
+            "purpose": "Protect the exact reviewed draft.",
+            "steps": [step_definition("Original", "Original objective.")],
+        },
+    )
+    reviewed_revision = workflow.draft_revision
+    workflows.update_draft(
+        requester.id,
+        workflow.id,
+        {
+            "name": "Stale review",
+            "purpose": "An updated draft after review began.",
+            "steps": [step_definition("Updated", "Updated objective.")],
+        },
+        expected_draft_revision=reviewed_revision,
+    )
+
+    with pytest.raises(ConflictError, match="changed after"):
+        workflows.publish(
+            reviewer.id,
+            workflow.id,
+            expected_draft_revision=reviewed_revision,
+            rationale="Reviewed the older draft.",
         )
 
 
@@ -291,6 +410,7 @@ def test_bad_nested_schema_is_rejected_before_task_run_is_created(
     workflows.publish(
         reviewer.id,
         workflow.id,
+        expected_draft_revision=workflow.draft_revision,
         rationale="Reviewed the local validation step.",
     )
 
@@ -387,3 +507,5 @@ def test_retry_is_a_new_attempt_with_a_new_approval_scope(
         ).count()
         == 2
     )
+    with pytest.raises(ConflictError, match="only failed"):
+        workflows.retry_step(requester.id, first.id)

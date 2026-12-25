@@ -135,6 +135,11 @@
       "title": "Acceptance Criteria",
       "type": "array"
     },
+    "approval_rationale": {
+      "default": "",
+      "title": "Approval Rationale",
+      "type": "string"
+    },
     "approval_state": {
       "default": "not_requested",
       "enum": [
@@ -167,6 +172,18 @@
       "title": "Dependencies",
       "type": "array"
     },
+    "human_approver": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Human Approver"
+    },
     "objective": {
       "minLength": 1,
       "title": "Objective",
@@ -185,6 +202,7 @@
       "type": "array"
     },
     "schema_version": {
+      "const": "1.0",
       "default": "1.0",
       "title": "Schema Version",
       "type": "string"

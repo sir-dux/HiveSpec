@@ -14,12 +14,29 @@
         <nav aria-label="Primary">
           <a href="{{ url_for('web.projects') }}">Projects</a>
           <a href="{{ url_for('web.audit') }}">Audit</a>
+          {% if "admin" in current_operator.roles %}
+            <a href="{{ url_for('web.operator_admin') }}">Operators</a>
+          {% endif %}
         </nav>
         <form class="inline" method="post" action="{{ url_for('web.clear_operator') }}">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-          <span>Operator: {{ current_operator.name }}</span>
-          <button type="submit" class="link-button">Switch</button>
+          <span>Signed in: {{ current_operator.name }}</span>
+          <button type="submit" class="link-button">Sign out</button>
         </form>
+        <details class="account-menu">
+          <summary>Change password</summary>
+          <form method="post" action="{{ url_for('web.change_password') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <label>Current password
+              <input name="current_password" type="password" autocomplete="current-password" required>
+            </label>
+            <label>New password (at least 12 characters)
+              <input name="new_password" type="password" minlength="12"
+                autocomplete="new-password" required>
+            </label>
+            <button type="submit">Change password</button>
+          </form>
+        </details>
       {% endif %}
     </header>
     <main>

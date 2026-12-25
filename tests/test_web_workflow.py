@@ -27,6 +27,8 @@ def test_web_project_and_approval_flow(client):
     client.get("/")
     with client.session_transaction() as session:
         session["operator_id"] = admin.id
+        session["_authenticated_operator_id"] = admin.id
+        session["_session_version"] = admin.session_version
 
     project_response = client.post(
         "/projects",
@@ -159,16 +161,21 @@ def test_web_project_and_approval_flow(client):
     workflow_id = workflow_response.headers["Location"].rstrip("/").split("/")[-1]
     with client.session_transaction() as session:
         session["operator_id"] = reviewer.id
+        session["_authenticated_operator_id"] = reviewer.id
+        session["_session_version"] = reviewer.session_version
     published = client.post(
         f"/workflows/{workflow_id}/publish",
         data={
             "_csrf_token": _token(client),
+            "expected_draft_revision": "0",
             "rationale": "The route, adapter, and approval role were reviewed.",
         },
     )
     assert published.status_code == 302
     with client.session_transaction() as session:
         session["operator_id"] = admin.id
+        session["_authenticated_operator_id"] = admin.id
+        session["_session_version"] = admin.session_version
     started = client.post(
         f"/workflows/{workflow_id}/runs",
         data={
@@ -188,6 +195,8 @@ def test_web_project_and_approval_flow(client):
 
     with client.session_transaction() as session:
         session["operator_id"] = approver.id
+        session["_authenticated_operator_id"] = approver.id
+        session["_session_version"] = approver.session_version
     approved = client.post(
         f"/step-runs/{step_id}/approve",
         data={
@@ -200,6 +209,8 @@ def test_web_project_and_approval_flow(client):
 
     with client.session_transaction() as session:
         session["operator_id"] = executor.id
+        session["_authenticated_operator_id"] = executor.id
+        session["_session_version"] = executor.session_version
     executed = client.post(
         f"/step-runs/{step_id}/execute",
         data={"_csrf_token": _token(client)},

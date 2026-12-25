@@ -4,6 +4,7 @@
   <section>
     <h1>Audit history</h1>
     <p>Human and software events are shown separately and are not interchangeable.</p>
+    <p>Showing page {{ page }} of {{ total_pages }} ({{ total }} events).</p>
     {% for event in events %}
       <article class="event">
         <h2>{{ event.action }}</h2>
@@ -16,5 +17,13 @@
     {% else %}
       <p>No events.</p>
     {% endfor %}
+    <nav aria-label="Audit pages">
+      {% if page > 1 %}
+        <a href="{{ url_for('web.audit', page=page - 1) }}">Previous</a>
+      {% endif %}
+      {% if page < total_pages %}
+        <a href="{{ url_for('web.audit', page=page + 1) }}">Next</a>
+      {% endif %}
+    </nav>
   </section>
 {% endblock %}

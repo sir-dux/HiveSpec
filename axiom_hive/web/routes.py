@@ -1,8 +1,11 @@
 import json
 import secrets
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from functools import wraps
 
+from alembic.script import ScriptDirectory
+from alembic.util.exc import CommandError
 from flask import (
     Blueprint,
     abort,
@@ -14,8 +17,12 @@ from flask import (
     session,
     url_for,
 )
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug import Response
+from werkzeug.security import check_password_hash
 
+from ..domain.audit import record_event
 from ..domain.errors import AuthorizationError, ConflictError, ValidationError, WorkflowError
 from ..domain.models import (
     Approval,
@@ -38,6 +45,7 @@ from ..domain.models import (
     Workflow,
 )
 from ..extensions import db
+from ..migrations import _config
 from ..services.evaluations import EvaluationService
 from ..services.operators import OperatorService
 from ..services.records import RecordService
@@ -54,6 +62,10 @@ def _operator() -> Operator | None:
     if not operator_id:
         return None
     operator = db.session.get(Operator, operator_id)
+    if operator and session.get("_authenticated_operator_id") != operator.id:
+        return None
+    if operator and session.get("_session_version") != operator.session_version:
+        return None
     return operator if operator and operator.active else None
 
 
@@ -78,6 +90,17 @@ def operator_required(function: Callable[..., str | Response]):
 
 @web.before_app_request
 def check_csrf() -> None:
+    authenticated_at = session.get("authenticated_at")
+    if authenticated_at:
+        try:
+            signed_in_at = datetime.fromisoformat(authenticated_at)
+        except ValueError:
+            session.clear()
+            return
+        if datetime.now(UTC) - signed_in_at > timedelta(hours=8):
+            session.clear()
+            if request.endpoint not in {"web.index", "web.login", "web.setup"}:
+                abort(401, description="The authenticated session has expired.")
     if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
         return
     supplied = request.form.get("_csrf_token", "")
@@ -105,6 +128,19 @@ def forbidden(error) -> tuple[str, int]:
     return render_template("error.html", title="Not authorized", message=error.description), 403
 
 
+@web.app_errorhandler(IntegrityError)
+def record_conflict(error) -> tuple[str, int]:
+    db.session.rollback()
+    return (
+        render_template(
+            "error.html",
+            title="Conflicting update",
+            message="Another request changed the same record. Review the current state and retry.",
+        ),
+        409,
+    )
+
+
 def _json_field(name: str, default):
     raw = request.form.get(name, "").strip()
     if not raw:
@@ -127,7 +163,7 @@ def index() -> str | Response:
         return redirect(url_for("web.setup"))
     if _operator() is None:
         return render_template(
-            "select_operator.html",
+            "login.html",
             operators=Operator.query.filter_by(active=True).order_by(Operator.name).all(),
         )
     return render_template(
@@ -141,8 +177,22 @@ def index() -> str | Response:
 
 
 @web.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health():
+    try:
+        db.session.execute(text("SELECT 1"))
+        revision = db.session.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar_one_or_none()
+        expected = ScriptDirectory.from_config(_config()).get_current_head()
+    except (SQLAlchemyError, CommandError, OSError):
+        return {"status": "not_ready", "database": "error"}, 503
+    if revision != expected:
+        return {
+            "status": "not_ready",
+            "database_revision": revision or "",
+            "expected_revision": expected or "",
+        }, 503
+    return {"status": "ok", "database_revision": revision}
 
 
 @web.route("/setup", methods=["GET", "POST"])
@@ -154,31 +204,148 @@ def setup() -> str | Response:
             operator = OperatorService().create(
                 name=request.form.get("name", ""),
                 roles=["admin"],
+                password=request.form.get("password", ""),
             )
             session["operator_id"] = operator.id
-            flash("Local administrator profile created. This profile is not authentication.")
+            session["_authenticated_operator_id"] = operator.id
+            session["_session_version"] = operator.session_version
+            session["authenticated_at"] = datetime.now(UTC).isoformat()
+            flash("Administrator profile created and signed in.")
             return redirect(url_for("web.index"))
         except (ValidationError, ValueError) as exc:
             flash(str(exc))
     return render_template("setup.html")
 
 
-@web.post("/operators/select")
-def select_operator() -> Response:
+@web.post("/login")
+def login() -> Response:
     operator = db.session.get(Operator, request.form.get("operator_id", ""))
-    if operator is None or not operator.active:
-        flash("Select an active local operator.")
-    else:
-        session["operator_id"] = operator.id
-        flash(f"Using local profile: {operator.name}")
+    password = request.form.get("password", "")
+    if (
+        operator is None
+        or not operator.active
+        or not operator.password_hash
+        or not check_password_hash(operator.password_hash, password)
+    ):
+        flash("Operator name or password is invalid.")
+        return redirect(url_for("web.index"))
+    session.clear()
+    session["operator_id"] = operator.id
+    session["_authenticated_operator_id"] = operator.id
+    session["_session_version"] = operator.session_version
+    session["authenticated_at"] = datetime.now(UTC).isoformat()
+    _csrf_token()
+    record_event(
+        actor_type="human",
+        actor_id=operator.id,
+        action="operator.sign_in",
+        target_kind="operator",
+        target_id=operator.id,
+    )
+    db.session.commit()
+    flash(f"Signed in as {operator.name}.")
     return redirect(url_for("web.index"))
 
 
 @web.post("/operators/clear")
 @operator_required
 def clear_operator() -> Response:
-    session.pop("operator_id", None)
+    operator = _operator()
+    if operator is not None:
+        record_event(
+            actor_type="human",
+            actor_id=operator.id,
+            action="operator.sign_out",
+            target_kind="operator",
+            target_id=operator.id,
+        )
+        db.session.commit()
+    session.clear()
     return redirect(url_for("web.index"))
+
+
+@web.post("/account/password")
+@operator_required
+def change_password() -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        OperatorService().change_password(
+            operator.id,
+            operator.id,
+            current_password=request.form.get("current_password", ""),
+            new_password=request.form.get("new_password", ""),
+        )
+    except (AuthorizationError, ValueError) as exc:
+        flash(str(exc))
+        return redirect(url_for("web.index"))
+    session.clear()
+    flash("Password changed. Sign in with the new password.")
+    return redirect(url_for("web.index"))
+
+
+@web.get("/admin/operators")
+@operator_required
+def operator_admin() -> str | Response:
+    operator = _operator()
+    assert operator is not None
+    if "admin" not in operator.roles:
+        flash("Administrator authority is required.")
+        return redirect(url_for("web.index"))
+    return render_template(
+        "operators.html",
+        managed_operators=Operator.query.order_by(Operator.name).all(),
+    )
+
+
+@web.post("/admin/operators")
+@operator_required
+def create_managed_operator() -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        OperatorService().create(
+            name=request.form.get("name", ""),
+            roles=request.form.getlist("roles"),
+            actor_id=operator.id,
+            password=request.form.get("password", ""),
+        )
+    except (AuthorizationError, ValueError) as exc:
+        flash(str(exc))
+    return redirect(url_for("web.operator_admin"))
+
+
+@web.post("/admin/operators/<target_id>/password")
+@operator_required
+def reset_managed_password(target_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        OperatorService().change_password(
+            operator.id,
+            target_id,
+            new_password=request.form.get("new_password", ""),
+        )
+        flash("Operator password was reset.")
+    except (AuthorizationError, ValueError) as exc:
+        flash(str(exc))
+    return redirect(url_for("web.operator_admin"))
+
+
+@web.post("/admin/operators/<target_id>/active")
+@operator_required
+def set_operator_active(target_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        OperatorService().set_active(
+            operator.id,
+            target_id,
+            active=request.form.get("active") == "true",
+        )
+    except AuthorizationError as exc:
+        flash(str(exc))
+    return redirect(url_for("web.operator_admin"))
 
 
 @web.get("/projects")
@@ -201,9 +368,29 @@ def create_project() -> Response:
             name=request.form.get("name", ""),
             purpose=request.form.get("purpose", ""),
         )
-    except (AuthorizationError, ValidationError) as exc:
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
         return _redirect_with_error(str(exc), "web.projects")
     return redirect(url_for("web.project_detail", project_id=project.id))
+
+
+@web.post("/projects/<project_id>/update")
+@operator_required
+def update_project(project_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        record_service.update_project(
+            operator.id,
+            project_id,
+            name=request.form.get("name"),
+            purpose=request.form.get("purpose"),
+            status=request.form.get("status"),
+        )
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
+        return _redirect_with_error(
+            str(exc), "web.project_detail", project_id=project_id
+        )
+    return redirect(url_for("web.project_detail", project_id=project_id))
 
 
 @web.get("/projects/<project_id>")
@@ -279,7 +466,7 @@ def add_requirements(project_id: str) -> Response:
             project_id,
             _json_field("requirements", {}),
         )
-    except (AuthorizationError, ValidationError) as exc:
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
         return _redirect_with_error(
             str(exc), "web.project_detail", project_id=project_id
         )
@@ -301,7 +488,7 @@ def add_evidence(project_id: str) -> Response:
             source_text=request.form.get("source_text", ""),
             provenance_notes=request.form.get("provenance_notes", ""),
         )
-    except (AuthorizationError, ValidationError) as exc:
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
         return _redirect_with_error(
             str(exc), "web.project_detail", project_id=project_id
         )
@@ -383,6 +570,7 @@ def add_classification(project_id: str) -> Response:
             tag_value=request.form.get("tag_value", ""),
             description=request.form.get("description", ""),
             source_reference=request.form.get("source_reference", ""),
+            project_id=project_id,
         )
     except (AuthorizationError, ValidationError) as exc:
         return _redirect_with_error(
@@ -411,6 +599,49 @@ def add_review(project_id: str) -> Response:
             str(exc), "web.project_detail", project_id=project_id
         )
     return redirect(url_for("web.project_detail", project_id=project_id))
+
+
+@web.post("/reviews/<review_id>/close")
+@operator_required
+def close_review(review_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    review = db.session.get(Review, review_id)
+    if review is None:
+        abort(404)
+    try:
+        record_service.close_review(
+            operator.id,
+            review.id,
+            state=request.form.get("state", ""),
+            rationale=request.form.get("rationale", ""),
+        )
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
+        return _redirect_with_error(
+            str(exc), "web.project_detail", project_id=review.project_id
+        )
+    return redirect(url_for("web.project_detail", project_id=review.project_id))
+
+
+@web.post("/records/<record_kind>/<record_id>/approve")
+@operator_required
+def approve_record(record_kind: str, record_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        record = record_service.approve_record(
+            operator.id,
+            record_kind=record_kind,
+            record_id=record_id,
+            decision=request.form.get("decision", ""),
+            rationale=request.form.get("rationale", ""),
+        )
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
+        project_id = request.form.get("project_id", "")
+        return _redirect_with_error(
+            str(exc), "web.project_detail", project_id=project_id
+        )
+    return redirect(url_for("web.project_detail", project_id=record.project_id))
 
 
 @web.post("/projects/<project_id>/source-index")
@@ -447,6 +678,30 @@ def add_hypothesis(project_id: str) -> Response:
             str(exc), "web.project_detail", project_id=project_id
         )
     return redirect(url_for("web.project_detail", project_id=project_id))
+
+
+@web.post("/hypotheses/<hypothesis_id>/review")
+@operator_required
+def review_hypothesis(hypothesis_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    hypothesis = db.session.get(Hypothesis, hypothesis_id)
+    if hypothesis is None:
+        abort(404)
+    try:
+        record_service.review_hypothesis(
+            operator.id,
+            hypothesis.id,
+            disposition=request.form.get("disposition", ""),
+            rationale=request.form.get("rationale", ""),
+        )
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
+        return _redirect_with_error(
+            str(exc), "web.project_detail", project_id=hypothesis.project_id
+        )
+    return redirect(
+        url_for("web.project_detail", project_id=hypothesis.project_id)
+    )
 
 
 @web.post("/projects/<project_id>/failures")
@@ -526,7 +781,7 @@ def propose_claim_correction(claim_id: str) -> Response:
             reason=request.form.get("reason", ""),
             evidence_reference=request.form.get("evidence_reference", ""),
         )
-    except (AuthorizationError, ValidationError) as exc:
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
         return _redirect_with_error(
             str(exc), "web.project_detail", project_id=claim.project_id
         )
@@ -550,7 +805,7 @@ def review_correction(correction_id: str) -> Response:
             correction.id,
             accept=request.form.get("decision") == "accept",
         )
-    except (AuthorizationError, ValidationError) as exc:
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
         return _redirect_with_error(
             str(exc), "web.project_detail", project_id=target.project_id
         )
@@ -603,7 +858,62 @@ def workflow_detail(workflow_id: str) -> str:
     workflow = db.session.get(Workflow, workflow_id)
     if workflow is None:
         abort(404)
-    return render_template("workflow_detail.html", workflow=workflow)
+    definition = {
+        "name": workflow.name,
+        "purpose": workflow.purpose,
+        "steps": [
+            {
+                "action": step.action,
+                "method": step.method,
+                "objective": step.objective,
+                "required_role": step.required_role,
+                "adapter": step.adapter,
+                "input_schema": step.input_schema,
+                "allow_self_approval": step.allow_self_approval,
+            }
+            for step in workflow.steps
+        ],
+    }
+    return render_template(
+        "workflow_detail.html",
+        workflow=workflow,
+        workflow_definition=definition,
+    )
+
+
+@web.post("/workflows/<workflow_id>/edit")
+@operator_required
+def edit_workflow(workflow_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        workflow_service.update_draft(
+            operator.id,
+            workflow_id,
+            _json_field("workflow", {}),
+            expected_draft_revision=request.form.get(
+                "expected_draft_revision", -1, type=int
+            ),
+        )
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
+        return _redirect_with_error(
+            str(exc), "web.workflow_detail", workflow_id=workflow_id
+        )
+    return redirect(url_for("web.workflow_detail", workflow_id=workflow_id))
+
+
+@web.post("/workflows/<workflow_id>/revisions")
+@operator_required
+def create_workflow_revision(workflow_id: str) -> Response:
+    operator = _operator()
+    assert operator is not None
+    try:
+        revision = workflow_service.create_revision(operator.id, workflow_id)
+    except (AuthorizationError, ValidationError, ConflictError) as exc:
+        return _redirect_with_error(
+            str(exc), "web.workflow_detail", workflow_id=workflow_id
+        )
+    return redirect(url_for("web.workflow_detail", workflow_id=revision.id))
 
 
 @web.post("/workflows/<workflow_id>/publish")
@@ -615,6 +925,9 @@ def publish_workflow(workflow_id: str) -> Response:
         workflow_service.publish(
             operator.id,
             workflow_id,
+            expected_draft_revision=request.form.get(
+                "expected_draft_revision", -1, type=int
+            ),
             rationale=request.form.get("rationale", ""),
         )
     except (AuthorizationError, ValidationError, ConflictError) as exc:
@@ -733,7 +1046,14 @@ def retry_step(step_run_id: str) -> Response:
 @web.get("/audit")
 @operator_required
 def audit() -> str:
+    page = max(request.args.get("page", 1, type=int), 1)
+    per_page = 100
+    query = AuditEvent.query.order_by(AuditEvent.created_at.desc())
+    total = query.count()
     return render_template(
         "audit.html",
-        events=AuditEvent.query.order_by(AuditEvent.created_at.desc()).limit(500).all(),
+        events=query.offset((page - 1) * per_page).limit(per_page).all(),
+        page=page,
+        total_pages=max(1, (total + per_page - 1) // per_page),
+        total=total,
     )

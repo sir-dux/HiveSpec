@@ -6,7 +6,7 @@ from .common import StrictRecord
 
 
 class StructuredFailure(StrictRecord):
-    schema_version: str = "1.0"
+    schema_version: Literal["1.0"] = "1.0"
     error_type: Literal[
         "validation",
         "source_access",

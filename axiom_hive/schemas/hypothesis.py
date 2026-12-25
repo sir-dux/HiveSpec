@@ -12,7 +12,7 @@ class VerificationCheck(StrictRecord):
 
 
 class HypothesisRecord(StrictRecord):
-    schema_version: str = "1.0"
+    schema_version: Literal["1.0"] = "1.0"
     statement: str = Field(min_length=1)
     scope: str = Field(min_length=1)
     state: Literal["supported", "unresolved", "rejected"] = "unresolved"
@@ -26,3 +26,4 @@ class HypothesisRecord(StrictRecord):
     human_review_disposition: Literal[
         "not_requested", "pending", "accepted", "rejected"
     ] = "not_requested"
+    review_rationale: str = ""

@@ -100,7 +100,13 @@
       "title": "Practical Risks",
       "type": "array"
     },
+    "review_rationale": {
+      "default": "",
+      "title": "Review Rationale",
+      "type": "string"
+    },
     "schema_version": {
+      "const": "1.0",
       "default": "1.0",
       "title": "Schema Version",
       "type": "string"

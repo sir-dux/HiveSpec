@@ -66,7 +66,8 @@ human audit event.
 
 ## Local limitations
 
-Named profiles are not authentication. SQLite and the current request flow target a trusted local
-single-machine deployment. Multi-user concurrency across hosts, external identity, secret
-management, network policy, retention, privacy classification, and production access control are
-not established.
+Profiles require password authentication, signed sessions, role checks, and an eight-hour local
+session limit. SQLite and the current request flow still target a trusted local single-machine
+deployment. Multi-user concurrency across hosts, external identity, password recovery, rate
+limiting, HTTPS deployment, secret distribution, network policy, retention, privacy
+classification, and production access control are not established.

@@ -3,6 +3,7 @@
 {% block content %}
   <section>
     <h1>{{ workflow.name }}</h1>
+    <p><strong>ID:</strong> <code>{{ workflow.id }}</code></p>
     <p>{{ workflow.purpose }}</p>
     <span class="badge">{{ workflow.state }} v{{ workflow.version }}</span>
   </section>
@@ -21,14 +22,34 @@
   </section>
   {% if workflow.state == "draft" %}
     <section>
+      <h2>Edit draft definition</h2>
+      <form method="post" action="{{ url_for('web.edit_workflow', workflow_id=workflow.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="expected_draft_revision" value="{{ workflow.draft_revision }}">
+        <label>Workflow JSON
+          <textarea name="workflow" rows="18">{{ workflow_definition|tojson(indent=2) }}</textarea>
+        </label>
+        <button type="submit">Save draft changes</button>
+      </form>
+    </section>
+    <section>
       <h2>Review and publish</h2>
       <form method="post" action="{{ url_for('web.publish_workflow', workflow_id=workflow.id) }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="expected_draft_revision" value="{{ workflow.draft_revision }}">
         <label>Review rationale <textarea name="rationale" rows="4" required></textarea></label>
         <button type="submit">Publish reviewed workflow</button>
       </form>
     </section>
   {% else %}
+    <section>
+      <h2>Create a draft revision</h2>
+      <form method="post" action="{{ url_for('web.create_workflow_revision', workflow_id=workflow.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <p>The published version remains unchanged. The next version requires an independent review.</p>
+        <button type="submit">Create version {{ workflow.version + 1 }}</button>
+      </form>
+    </section>
     <section>
       <h2>Start task run</h2>
       <form method="post" action="{{ url_for('web.start_run', workflow_id=workflow.id) }}">

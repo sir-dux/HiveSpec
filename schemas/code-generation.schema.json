@@ -161,6 +161,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "approval_rationale": {
+      "default": "",
+      "title": "Approval Rationale",
+      "type": "string"
+    },
     "approval_state": {
       "default": "not_requested",
       "enum": [
@@ -225,6 +230,7 @@
       "type": "string"
     },
     "schema_version": {
+      "const": "1.0",
       "default": "1.0",
       "title": "Schema Version",
       "type": "string"

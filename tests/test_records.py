@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from axiom_hive.domain.errors import ValidationError
+from axiom_hive.domain.errors import AuthorizationError, ValidationError
 from axiom_hive.domain.models import Claim, Operator
 from axiom_hive.extensions import db
 from axiom_hive.services.records import RecordService
@@ -14,7 +14,7 @@ def record_context(app):
     db.create_all()
     contributor = Operator(
         name="Contributor",
-        roles=["contributor", "reviewer"],
+        roles=["contributor", "reviewer", "approver"],
     )
     reviewer = Operator(name="Independent reviewer", roles=["reviewer"])
     db.session.add_all([contributor, reviewer])
@@ -102,6 +102,59 @@ def test_claim_correction_preserves_original_and_links(record_context):
     assert replacement.evidence_links[0].evidence_id == evidence.id
 
 
+def test_claim_accepts_only_one_proposed_correction(record_context):
+    service, contributor, reviewer, project = record_context
+    original = service.add_claim(
+        contributor.id,
+        project.id,
+        statement="Original wording.",
+    )
+    correction = service.propose_correction(
+        contributor.id,
+        target_kind="claim",
+        target_id=original.id,
+        proposed_replacement="First replacement.",
+        reason="First review.",
+    )
+
+    with pytest.raises(ValidationError, match="already"):
+        service.propose_correction(
+            contributor.id,
+            target_kind="claim",
+            target_id=original.id,
+            proposed_replacement="Competing replacement.",
+            reason="Second review.",
+        )
+    service.review_correction(reviewer.id, correction.id, accept=True)
+    with pytest.raises(ValidationError, match="superseded"):
+        service.propose_correction(
+            contributor.id,
+            target_kind="claim",
+            target_id=original.id,
+            proposed_replacement="Late replacement.",
+            reason="Arrived after review.",
+        )
+
+
+def test_correction_author_cannot_self_review(record_context):
+    service, contributor, _reviewer, project = record_context
+    original = service.add_claim(
+        contributor.id,
+        project.id,
+        statement="Original wording.",
+    )
+    correction = service.propose_correction(
+        contributor.id,
+        target_kind="claim",
+        target_id=original.id,
+        proposed_replacement="Replacement.",
+        reason="Author-created correction.",
+    )
+
+    with pytest.raises(AuthorizationError, match="independent reviewer"):
+        service.review_correction(contributor.id, correction.id, accept=True)
+
+
 def test_unresolved_project_requirements_are_explicit(record_context):
     service, contributor, _reviewer, project = record_context
     record = service.add_requirements(
@@ -173,6 +226,43 @@ def test_code_generation_record_requires_reviewable_steps(record_context):
                 ],
             },
         )
+
+
+def test_pending_legacy_code_generation_record_can_be_approved(record_context):
+    service, contributor, _reviewer, project = record_context
+    approver = Operator(name="Record approver", roles=["approver"])
+    db.session.add(approver)
+    db.session.commit()
+    record = service.add_code_generation_record(
+        contributor.id,
+        project.id,
+        {
+            "objective": "Legacy pending record",
+            "target_repository": "local reference workspace",
+            "steps": [
+                {
+                    "action": "Review",
+                    "method": "Inspect the exact pending record",
+                    "objective": "Approve or reject the legacy state",
+                }
+            ],
+        },
+    )
+    legacy_data = dict(record.data)
+    legacy_data["approval_state"] = "pending"
+    record.data = legacy_data
+    record.approval_state = "pending"
+    db.session.commit()
+
+    service.approve_record(
+        approver.id,
+        record_kind="code_generation_record",
+        record_id=record.id,
+        decision="approved",
+        rationale="The pending record was independently reviewed.",
+    )
+
+    assert record.approval_state == "approved"
 
 
 def test_separate_tag_systems_remain_separate(record_context):
@@ -256,4 +346,61 @@ def test_review_rejects_unknown_or_cross_project_target(record_context):
             findings="Unknown target.",
             checks=[],
             recommendation="Reject.",
+        )
+
+
+def test_project_owner_can_update_lifecycle(record_context):
+    service, contributor, _reviewer, project = record_context
+
+    updated = service.update_project(
+        contributor.id,
+        project.id,
+        name="Active reference project",
+        purpose="Updated with an authorized owner decision.",
+        status="active",
+    )
+
+    assert updated.name == "Active reference project"
+    assert updated.status == "active"
+
+    with pytest.raises(ValidationError):
+        service.update_project(
+            contributor.id,
+            project.id,
+            status="released-without-review",
+        )
+
+
+def test_classification_target_must_exist_in_project(record_context):
+    service, contributor, _reviewer, project = record_context
+
+    with pytest.raises(ValidationError, match="not found"):
+        service.classify(
+            contributor.id,
+            target_kind="claim",
+            target_id="missing",
+            tag_system="discussion_summary",
+            tag_value="A",
+            project_id=project.id,
+        )
+
+
+def test_approving_requirements_requires_independent_decision(record_context):
+    service, contributor, reviewer, project = record_context
+    record = service.add_requirements(
+        contributor.id,
+        project.id,
+        {
+            "project_name": project.name,
+            "objective": "Bounded requirement decision.",
+        },
+    )
+
+    with pytest.raises(AuthorizationError, match="independent approver"):
+        service.approve_record(
+            contributor.id,
+            record_kind="project_requirements",
+            record_id=record.id,
+            decision="approved",
+            rationale="Self approval attempt.",
         )

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Operator administration | Axiom Hive{% endblock %}
+{% block content %}
+  <section>
+    <h1>Operator administration</h1>
+    <p>Passwords authenticate local profiles. Roles describe permissions inside this workspace.</p>
+    <form method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label>Name <input name="name" autocomplete="off" required></label>
+      <label>Password (at least 12 characters)
+        <input name="password" type="password" minlength="12" autocomplete="new-password" required>
+      </label>
+      <fieldset>
+        <legend>Roles</legend>
+        {% for role in ["observer", "contributor", "reviewer", "approver", "executor", "admin"] %}
+          <label><input type="checkbox" name="roles" value="{{ role }}"> {{ role }}</label>
+        {% endfor %}
+      </fieldset>
+      <button type="submit">Create operator</button>
+    </form>
+  </section>
+  <section>
+    <h2>Existing profiles</h2>
+    {% for operator in managed_operators %}
+      <article>
+        <h3>{{ operator.name }}</h3>
+        <p><strong>ID:</strong> <code>{{ operator.id }}</code></p>
+        <p><strong>Roles:</strong> {{ operator.roles|join(", ") }}</p>
+        <span class="badge">{{ "active" if operator.active else "inactive" }}</span>
+        {% if operator.id != current_operator.id %}
+          <form method="post" action="{{ url_for('web.reset_managed_password', target_id=operator.id) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <label>New password
+              <input name="new_password" type="password" minlength="12"
+                autocomplete="new-password" required>
+            </label>
+            <button type="submit">Reset password</button>
+          </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('web.set_operator_active', target_id=operator.id) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="active" value="{{ "false" if operator.active else "true" }}">
+          <button type="submit">{{ "Deactivate" if operator.active else "Reactivate" }}</button>
+        </form>
+      </article>
+    {% endfor %}
+  </section>
+{% endblock %}

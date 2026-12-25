@@ -11,7 +11,7 @@ from .common import (
 
 
 class CodeGenerationRequest(StrictRecord):
-    schema_version: str = "1.0"
+    schema_version: Literal["1.0"] = "1.0"
     objective: str = Field(min_length=1)
     target_repository: str = Field(min_length=1)
     target_paths: list[str] = Field(default_factory=list)
@@ -29,3 +29,4 @@ class CodeGenerationRequest(StrictRecord):
         "not_requested"
     )
     authorization_gates: list[AuthorizationGate] = Field(default_factory=list)
+    approval_rationale: str = ""

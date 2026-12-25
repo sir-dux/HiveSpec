@@ -7,7 +7,7 @@ from .common import StrictRecord
 
 
 class SourceIndexRecord(StrictRecord):
-    schema_version: str = "1.0"
+    schema_version: Literal["1.0"] = "1.0"
     title: str = Field(min_length=1)
     locator: str = Field(min_length=1)
     provenance: Literal[

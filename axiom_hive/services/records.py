@@ -3,10 +3,11 @@ from typing import Any
 
 from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
+from sqlalchemy.exc import IntegrityError
 
 from ..domain.audit import record_event
 from ..domain.authorization import require_operator
-from ..domain.errors import ValidationError
+from ..domain.errors import AuthorizationError, ConflictError, ValidationError
 from ..domain.fingerprints import fingerprint
 from ..domain.models import (
     Claim,
@@ -58,6 +59,55 @@ class RecordService:
         db.session.commit()
         return project
 
+    def update_project(
+        self,
+        operator_id: str,
+        project_id: str,
+        *,
+        name: str | None = None,
+        purpose: str | None = None,
+        status: str | None = None,
+    ) -> Project:
+        operator = require_operator(operator_id, "create_draft")
+        project = db.session.get(Project, project_id)
+        if project is None:
+            raise ValidationError("project not found")
+        if project.owner_operator_id != operator.id and "admin" not in operator.roles:
+            raise AuthorizationError("only the project owner or an admin may update it")
+        if status is not None and status not in {"draft", "active", "archived"}:
+            raise ValidationError("project status must be draft, active, or archived")
+        before = {
+            "name": project.name,
+            "purpose": project.purpose,
+            "status": project.status,
+        }
+        if name is not None:
+            if not name.strip():
+                raise ValidationError("project name cannot be empty")
+            project.name = name.strip()
+        if purpose is not None:
+            project.purpose = purpose.strip()
+        if status is not None:
+            project.status = status
+        db.session.flush()
+        record_event(
+            actor_type="human",
+            actor_id=operator.id,
+            action="project.update",
+            target_kind="project",
+            target_id=project.id,
+            details={
+                "before": before,
+                "after": {
+                    "name": project.name,
+                    "purpose": project.purpose,
+                    "status": project.status,
+                },
+            },
+        )
+        db.session.commit()
+        return project
+
     def add_requirements(
         self, operator_id: str, project_id: str, data: dict[str, Any]
     ) -> ProjectRequirement:
@@ -69,6 +119,10 @@ class RecordService:
             validated = ProjectRequirements.model_validate(data)
         except PydanticValidationError as exc:
             raise ValidationError(str(exc)) from exc
+        if validated.approval_state != "not_requested":
+            raise ValidationError(
+                "new requirements must start without an approval decision"
+            )
         version = max((item.version for item in project.requirements), default=0) + 1
         record = ProjectRequirement(
             project_id=project.id,
@@ -192,15 +246,28 @@ class RecordService:
         evidence_reference: str = "",
     ) -> Correction:
         operator = require_operator(operator_id, "create_draft")
-        target_models = {
-            "claim": Claim,
-            "evidence": Evidence,
-            "project_requirements": ProjectRequirement,
-        }
-        if target_kind not in target_models:
-            raise ValidationError("unsupported correction target kind")
-        if db.session.get(target_models[target_kind], target_id) is None:
+        if target_kind != "claim":
+            raise ValidationError(
+                "the current correction workflow supports claim targets only"
+            )
+        target = db.session.get(Claim, target_id)
+        if target is None:
             raise ValidationError("correction target not found")
+        if target.status == "superseded":
+            raise ValidationError("superseded claims cannot receive new corrections")
+        existing = (
+            db.session.query(Correction)
+            .filter_by(
+                target_kind="claim",
+                target_id=target_id,
+                state="proposed",
+            )
+            .one_or_none()
+        )
+        if existing is not None:
+            raise ValidationError(
+                "this claim already has a proposed correction awaiting review"
+            )
         if not proposed_replacement.strip() or not reason.strip():
             raise ValidationError("proposed replacement and reason are required")
         correction = Correction(
@@ -212,7 +279,13 @@ class RecordService:
             created_by=operator.id,
         )
         db.session.add(correction)
-        db.session.flush()
+        try:
+            db.session.flush()
+        except IntegrityError as exc:
+            db.session.rollback()
+            raise ConflictError(
+                "another correction was proposed for this claim"
+            ) from exc
         record_event(
             actor_type="human",
             actor_id=operator.id,
@@ -233,12 +306,34 @@ class RecordService:
             raise ValidationError("correction not found")
         if correction.state != "proposed":
             raise ValidationError("only proposed corrections can be reviewed")
-        if not accept:
-            correction.state = "rejected"
-        elif correction.target_kind == "claim":
+        if correction.created_by == reviewer.id:
+            raise AuthorizationError("correction review requires an independent reviewer")
+        final_state = "accepted" if accept else "rejected"
+        reviewed_at = datetime.now(UTC)
+        claimed = (
+            db.session.query(Correction)
+            .filter(
+                Correction.id == correction.id,
+                Correction.state == "proposed",
+            )
+            .update(
+                {
+                    Correction.state: final_state,
+                    Correction.reviewed_by: reviewer.id,
+                    Correction.reviewed_at: reviewed_at,
+                },
+                synchronize_session="fetch",
+            )
+        )
+        if claimed != 1:
+            db.session.rollback()
+            raise ConflictError("correction was reviewed during this request")
+        if accept and correction.target_kind == "claim":
             original = db.session.get(Claim, correction.target_id)
             if original is None:
                 raise ValidationError("claim target not found")
+            if original.status == "superseded":
+                raise ConflictError("claim was superseded during correction review")
             replacement = Claim(
                 project_id=original.project_id,
                 statement=correction.proposed_replacement,
@@ -256,21 +351,30 @@ class RecordService:
                         relevance=link.relevance,
                     )
                 )
-            original.superseded_by_id = replacement.id
-            original.status = "superseded"
-            correction.state = "accepted"
-        else:
-            correction.state = "accepted_pending_revision"
-        correction.reviewed_by = reviewer.id
-        correction.reviewed_at = datetime.now(UTC)
-        db.session.flush()
+            superseded = (
+                db.session.query(Claim)
+                .filter(
+                    Claim.id == original.id,
+                    Claim.status != "superseded",
+                )
+                .update(
+                    {
+                        Claim.superseded_by_id: replacement.id,
+                        Claim.status: "superseded",
+                    },
+                    synchronize_session="fetch",
+                )
+            )
+            if superseded != 1:
+                db.session.rollback()
+                raise ConflictError("claim was superseded during correction review")
         record_event(
             actor_type="human",
             actor_id=reviewer.id,
             action="correction.review",
             target_kind="correction",
             target_id=correction.id,
-            details={"state": correction.state},
+            details={"state": final_state},
         )
         db.session.commit()
         return correction
@@ -292,12 +396,18 @@ class RecordService:
         section = section.upper()
         if section not in set("ABCDEF"):
             raise ValidationError("coordination section must be A through F")
+        try:
+            validated_references = TypeAdapter(list[object]).validate_python(
+                references or []
+            )
+        except PydanticValidationError as exc:
+            raise ValidationError("coordination references must be a JSON list") from exc
         record = CoordinationRecord(
             project_id=project_id,
             section=section,
             title=title.strip(),
             body=body.strip(),
-            references=TypeAdapter(list[object]).validate_python(references or []),
+            references=validated_references,
             unresolved=unresolved.strip(),
             created_by=operator.id,
         )
@@ -364,6 +474,10 @@ class RecordService:
             validated = CodeGenerationRequest.model_validate(data)
         except PydanticValidationError as exc:
             raise ValidationError(str(exc)) from exc
+        if validated.approval_state != "not_requested":
+            raise ValidationError(
+                "new code-generation records must start without an approval decision"
+            )
         version = (
             db.session.query(CodeGenerationRecord)
             .filter_by(project_id=project.id)
@@ -400,6 +514,7 @@ class RecordService:
         tag_value: str,
         description: str = "",
         source_reference: str = "",
+        project_id: str | None = None,
     ) -> ClassificationRecord:
         operator = require_operator(operator_id, "create_draft")
         values = {
@@ -423,6 +538,34 @@ class RecordService:
         )
         if not record.target_kind or not record.target_id:
             raise ValidationError("classification target is required")
+        target_models = {
+            "project": Project,
+            "evidence": Evidence,
+            "claim": Claim,
+            "workflow": Workflow,
+            "task_run": TaskRun,
+            "step_run": StepRun,
+            "evaluation": Evaluation,
+            "source_index": SourceIndexModel,
+            "hypothesis": HypothesisModel,
+            "failure_record": FailureRecord,
+            "project_requirements": ProjectRequirement,
+            "review": Review,
+        }
+        target_type = target_models.get(target_kind)
+        if target_type is None:
+            raise ValidationError("classification target kind is not supported")
+        target = db.session.get(target_type, target_id)
+        if target is None:
+            raise ValidationError("classification target not found")
+        if target_kind == "project":
+            target_project_id = target.id
+        elif target_kind == "step_run":
+            target_project_id = target.task_run.project_id
+        else:
+            target_project_id = target.project_id
+        if project_id is not None and target_project_id != project_id:
+            raise ValidationError("classification target belongs to a different project")
         db.session.add(record)
         db.session.flush()
         record_event(
@@ -476,6 +619,12 @@ class RecordService:
             target_project_id = target.project_id
         if target_project_id != project_id:
             raise ValidationError("review target belongs to a different project")
+        if not isinstance(checks, list) or not all(
+            isinstance(check, dict) for check in checks
+        ):
+            raise ValidationError("review checks must be a JSON list of objects")
+        if not findings.strip() or not recommendation.strip():
+            raise ValidationError("review findings and recommendation are required")
         review = Review(
             project_id=project_id,
             target_kind=target_kind.strip(),
@@ -502,6 +651,146 @@ class RecordService:
         )
         db.session.commit()
         return review
+
+    def close_review(
+        self,
+        reviewer_id: str,
+        review_id: str,
+        *,
+        state: str,
+        rationale: str,
+    ) -> Review:
+        reviewer = require_operator(reviewer_id, "review")
+        review = db.session.get(Review, review_id)
+        if review is None:
+            raise ValidationError("review not found")
+        if state not in {"resolved", "rejected"}:
+            raise ValidationError("review state must be resolved or rejected")
+        if review.state != "open":
+            raise ConflictError("review is not open")
+        if not rationale.strip():
+            raise ValidationError("review closure rationale is required")
+        if review.reviewer_id == reviewer.id:
+            raise AuthorizationError("review closure requires an independent reviewer")
+        recommendation = (
+            f"{review.recommendation}\n\nClosure: {rationale.strip()}".strip()
+        )
+        closed = (
+            db.session.query(Review)
+            .filter(Review.id == review.id, Review.state == "open")
+            .update(
+                {
+                    Review.state: state,
+                    Review.recommendation: recommendation,
+                },
+                synchronize_session="fetch",
+            )
+        )
+        if closed != 1:
+            db.session.rollback()
+            raise ConflictError("review changed during closure")
+        record_event(
+            actor_type="human",
+            actor_id=reviewer.id,
+            action="review.close",
+            target_kind="review",
+            target_id=review.id,
+            details={"state": state, "rationale": rationale.strip()},
+        )
+        db.session.commit()
+        return review
+
+    def approve_record(
+        self,
+        approver_id: str,
+        *,
+        record_kind: str,
+        record_id: str,
+        decision: str,
+        rationale: str,
+    ) -> ProjectRequirement | CodeGenerationRecord:
+        approver = require_operator(approver_id, "approve")
+        model_map = {
+            "project_requirements": ProjectRequirement,
+            "code_generation_record": CodeGenerationRecord,
+        }
+        model = model_map.get(record_kind)
+        if model is None:
+            raise ValidationError("record kind is not approvable")
+        record = db.session.get(model, record_id)
+        if record is None:
+            raise ValidationError("record not found")
+        if decision not in {"approved", "rejected"}:
+            raise ValidationError("decision must be approved or rejected")
+        if not rationale.strip():
+            raise ValidationError("approval rationale is required")
+        if record.created_by == approver.id:
+            raise AuthorizationError("record approval requires an independent approver")
+        previous = (
+            record.status
+            if isinstance(record, ProjectRequirement)
+            else record.approval_state
+        )
+        current = previous
+        updated_data = dict(record.data)
+        if isinstance(record, ProjectRequirement):
+            if record.status != "draft":
+                raise ConflictError("only draft requirements can be approved")
+            updated_data["approval_state"] = decision
+            updated_data["human_approver"] = approver.name
+            updated = (
+                db.session.query(ProjectRequirement)
+                .filter(
+                    ProjectRequirement.id == record.id,
+                    ProjectRequirement.status == "draft",
+                )
+                .update(
+                    {
+                        ProjectRequirement.status: decision,
+                        ProjectRequirement.data: updated_data
+                        | {"approval_rationale": rationale.strip()},
+                    },
+                    synchronize_session="fetch",
+                )
+            )
+        else:
+            if record.approval_state not in {"not_requested", "pending"}:
+                raise ConflictError("code-generation record has already been decided")
+            updated_data["approval_state"] = decision
+            updated_data["human_approver"] = approver.name
+            updated = (
+                db.session.query(CodeGenerationRecord)
+                .filter(
+                    CodeGenerationRecord.id == record.id,
+                    CodeGenerationRecord.approval_state.in_(
+                        {"not_requested", "pending"}
+                    ),
+                )
+                .update(
+                    {
+                        CodeGenerationRecord.approval_state: decision,
+                        CodeGenerationRecord.data: updated_data
+                        | {"approval_rationale": rationale.strip()},
+                    },
+                    synchronize_session="fetch",
+                )
+            )
+        if updated != 1:
+            db.session.rollback()
+            raise ConflictError("record approval changed during the request")
+        record_event(
+            actor_type="human",
+            actor_id=approver.id,
+            action=f"{record_kind}.{decision}",
+            target_kind=record_kind,
+            target_id=record.id,
+            details={
+                "previous_state": current,
+                "rationale": rationale.strip(),
+            },
+        )
+        db.session.commit()
+        return record
 
     def add_source_index(
         self,
@@ -550,6 +839,15 @@ class RecordService:
             validated = HypothesisRecord.model_validate(data)
         except PydanticValidationError as exc:
             raise ValidationError(str(exc)) from exc
+        if validated.state != "unresolved":
+            raise ValidationError("new hypotheses must begin as unresolved")
+        if validated.human_review_disposition not in {
+            "not_requested",
+            "pending",
+        }:
+            raise ValidationError(
+                "new hypothesis review decisions require a separate review"
+            )
         record = HypothesisModel(
             project_id=project_id,
             data=validated.model_dump(mode="json"),
@@ -568,6 +866,65 @@ class RecordService:
         )
         db.session.commit()
         return record
+
+    def review_hypothesis(
+        self,
+        reviewer_id: str,
+        hypothesis_id: str,
+        *,
+        disposition: str,
+        rationale: str,
+    ) -> HypothesisModel:
+        reviewer = require_operator(reviewer_id, "review")
+        hypothesis = db.session.get(HypothesisModel, hypothesis_id)
+        if hypothesis is None:
+            raise ValidationError("hypothesis not found")
+        if hypothesis.created_by == reviewer.id:
+            raise AuthorizationError(
+                "hypothesis review requires an independent reviewer"
+            )
+        if disposition not in {"accepted", "rejected"}:
+            raise ValidationError("hypothesis disposition must be accepted or rejected")
+        if hypothesis.data["human_review_disposition"] != "pending" and (
+            hypothesis.data["human_review_disposition"] != "not_requested"
+        ):
+            raise ConflictError("hypothesis has already been reviewed")
+        if not rationale.strip():
+            raise ValidationError("hypothesis review rationale is required")
+        updated_data = dict(hypothesis.data)
+        updated_data["human_review_disposition"] = disposition
+        updated_data["state"] = "supported" if disposition == "accepted" else "rejected"
+        updated_data["review_rationale"] = rationale.strip()
+        updated = (
+            db.session.query(HypothesisModel)
+            .filter(
+                HypothesisModel.id == hypothesis.id,
+                HypothesisModel.state == "unresolved",
+            )
+            .update(
+                {
+                    HypothesisModel.data: updated_data,
+                    HypothesisModel.state: updated_data["state"],
+                },
+                synchronize_session="fetch",
+            )
+        )
+        if updated != 1:
+            db.session.rollback()
+            raise ConflictError("hypothesis changed during review")
+        record_event(
+            actor_type="human",
+            actor_id=reviewer.id,
+            action="hypothesis.review",
+            target_kind="hypothesis",
+            target_id=hypothesis.id,
+            details={
+                "disposition": disposition,
+                "rationale": rationale.strip(),
+            },
+        )
+        db.session.commit()
+        return hypothesis
 
     def add_failure_record(
         self,

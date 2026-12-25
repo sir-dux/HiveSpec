@@ -15,9 +15,10 @@ configured local application.
 | executor | Request and run an already-approved local adapter |
 | admin | Local administrative capabilities and the other listed capabilities |
 
-Operators are local named profiles stored in SQLite. They record accountability but do not
-authenticate an operating-system user. The first profile bootstraps the workspace as an admin.
-Every later profile requires an existing admin command actor.
+Operators are password-authenticated local profiles stored in SQLite. Password hashes, role
+checks, and signed sessions apply inside this application; they do not authenticate an
+operating-system user. The first profile bootstraps the workspace as an admin. Every later profile
+requires an existing admin command actor.
 
 ## Required separation
 

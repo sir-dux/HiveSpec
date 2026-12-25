@@ -8,6 +8,7 @@ from axiom_hive.domain.authorization import (
 from axiom_hive.domain.errors import AuthorizationError, ValidationError
 from axiom_hive.domain.models import AuditEvent, Operator
 from axiom_hive.extensions import db
+from axiom_hive.services.operators import OperatorService
 
 
 @pytest.fixture()
@@ -93,3 +94,35 @@ def test_human_audit_event_requires_actor(initialized_db):
             target_kind="step",
             target_id="step-1",
         )
+
+
+def test_operator_password_change_requires_current_password(initialized_db):
+    operator = OperatorService().create(
+        name="Password owner",
+        roles=["contributor", "admin"],
+        password="original-password",
+    )
+    with pytest.raises(AuthorizationError, match="current password"):
+        OperatorService().change_password(
+            operator.id,
+            operator.id,
+            current_password="wrong-password",
+            new_password="replacement-password",
+        )
+    OperatorService().change_password(
+        operator.id,
+        operator.id,
+        current_password="original-password",
+        new_password="replacement-password",
+    )
+
+
+def test_admin_cannot_deactivate_own_active_session(initialized_db):
+    admin = OperatorService().create(
+        name="Only administrator",
+        roles=["admin"],
+        password="administrator-password",
+    )
+
+    with pytest.raises(AuthorizationError, match="active session"):
+        OperatorService().set_active(admin.id, admin.id, active=False)

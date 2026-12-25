@@ -51,18 +51,29 @@ flask --app axiom_hive:create_app hive operator-create \
 flask --app axiom_hive:create_app run --debug
 ```
 
-The first profile is a bootstrap for a new local database. Later profile creation requires
-`--actor <admin-operator-id>`. Local profiles provide accountability and role checks; they are not
-password authentication or a defense against another operating-system user on the same machine.
+The first profile is a bootstrap for a new local database; the command prompts for a password of at
+least 12 characters. Later profile creation requires `--actor <admin-operator-id>`. Profiles use
+password authentication and role checks. A production deployment still requires HTTPS, hardened
+session settings, rate limiting, monitoring, and an approved deployment design.
+
+When upgrading a database created before password authentication, an administrator with trusted
+local access must run `hive operator-legacy-bootstrap --target <operator-id> --yes` once for each
+legacy profile and assign a password. Normal web sign-in cannot bypass that migration step.
 
 ## Administrative commands
 
 ```bash
 flask --app axiom_hive:create_app hive operator-list
+flask --app axiom_hive:create_app hive operator-password \
+  --actor <operator-id> --target <operator-id>
 flask --app axiom_hive:create_app hive integrity-check
 flask --app axiom_hive:create_app hive export-json exports/workspace.json
 flask --app axiom_hive:create_app hive backup instance/backups/axiom-hive.sqlite
 flask --app axiom_hive:create_app hive verify-backup instance/backups/axiom-hive.sqlite
+flask --app axiom_hive:create_app hive restore instance/backups/axiom-hive.sqlite \
+  --actor <admin-operator-id> --yes
+flask --app axiom_hive:create_app hive reconcile-runs \
+  --actor <admin-operator-id> --older-than-minutes 30
 ```
 
 ## Configuration
@@ -70,12 +81,12 @@ flask --app axiom_hive:create_app hive verify-backup instance/backups/axiom-hive
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `AXIOM_HIVE_DATABASE_URI` | local `instance/axiom-hive.sqlite` | SQLAlchemy database URI |
-| `AXIOM_HIVE_SECRET_KEY` | development-only value | Flask session-signing key; replace for non-development use |
+| `AXIOM_HIVE_SECRET_KEY` | generated `instance/secret-key` file | Flask session-signing key; set explicitly for managed deployments |
 | `AXIOM_HIVE_EVALUATIONS_ENABLED` | `0` | Set to `1` only to enable the local fixture evaluator |
 
-Do not expose the development server to an untrusted network. A production authentication,
-authorization, privacy, retention, and deployment design remains unresolved and requires a
-separate human-approved specification.
+Do not expose the development server to an untrusted network. Use a production WSGI server behind
+HTTPS. Production monitoring, password recovery, rate limiting, privacy, retention, and deployment
+requirements remain unresolved and require a separate human-approved specification.
 
 ## Repository layout
 
@@ -118,5 +129,6 @@ from supplied design materials are targets, not measured results.
 - [Project protocols](docs/operations/project.md)
 - [Publication and modification](docs/operations/publication.md)
 - [Administrator continuity](docs/operations/continuity.md)
+- [Customer-readiness scope](docs/customer-readiness.md)
 - [Error reporting](docs/operations/errors.md)
 - [Unresolved requirements](docs/unresolved.md)

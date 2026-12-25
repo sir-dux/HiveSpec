@@ -3,6 +3,7 @@
 {% block content %}
   <section>
     <h1>{{ task_run.workflow.name }}</h1>
+    <p><strong>Run ID:</strong> <code>{{ task_run.id }}</code></p>
     <p><strong>Status:</strong> {{ task_run.status }}</p>
     <p><strong>Requested by:</strong> {{ task_run.requester.name }}</p>
     <p><strong>Workflow version:</strong> {{ task_run.workflow_version }}</p>
@@ -10,6 +11,7 @@
   {% for step in task_run.step_runs %}
     <section>
       <h2>{{ step.position }}. {{ step.workflow_step.action }}</h2>
+      <p><strong>Step run ID:</strong> <code>{{ step.id }}</code></p>
       <p><strong>Method:</strong> {{ step.workflow_step.method }}</p>
       <p><strong>Effect:</strong> {{ step.workflow_step.objective }}</p>
       <p><strong>Attempt:</strong> {{ step.attempt }}</p>

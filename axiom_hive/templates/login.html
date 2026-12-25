@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign in | Axiom Hive{% endblock %}
+{% block content %}
+  <section class="narrow">
+    <h1>Sign in to Axiom Hive</h1>
+    <p>Use the password assigned to your local operator profile.</p>
+    <form method="post" action="{{ url_for('web.login') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <label for="operator_id">Operator</label>
+      <select id="operator_id" name="operator_id" required>
+        {% for operator in operators %}
+          <option value="{{ operator.id }}">{{ operator.name }}</option>
+        {% endfor %}
+      </select>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+{% endblock %}

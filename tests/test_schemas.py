@@ -127,3 +127,14 @@ def test_approval_gate_requires_a_human_record():
                 "recorded_at": None,
             }
         )
+
+
+def test_schema_version_cannot_be_arbitrary():
+    with pytest.raises(PydanticValidationError):
+        ProjectRequirements.model_validate(
+            {
+                "schema_version": "9.0",
+                "project_name": "Project",
+                "objective": "Bounded objective",
+            }
+        )

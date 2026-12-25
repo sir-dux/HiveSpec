@@ -16,6 +16,18 @@ flask --app axiom_hive:create_app hive export-json \
   exports/workspace-YYYYMMDD.json
 ```
 
+Restore only from a verified backup and only after the responsible administrator approves the
+recovery plan:
+
+```bash
+flask --app axiom_hive:create_app hive restore \
+  instance/backups/axiom-hive.sqlite \
+  --actor <admin-operator-id> --yes
+```
+
+The command keeps the prior database beside the active database as
+`<database-name>.before-restore`. It refuses to overwrite an existing recovery copy.
+
 ## Before maintenance
 
 1. Stop the development server or other local process using the database.
@@ -30,7 +42,7 @@ flask --app axiom_hive:create_app hive export-json \
 
 A restore is a consequential administrative operation. Verify the backup first, preserve the
 current database, and require a human-approved restore plan. The verified backup check confirms
-SQLite integrity, foreign-key references, required tables, and an Alembic revision. It does not
-prove that every record is current or that an external source is authoritative.
+SQLite integrity, foreign-key references, required tables, and the current Alembic revision. It
+does not prove that every record is current or that an external source is authoritative.
 
 Project-specific retention, erasure, privacy, and off-device backup requirements remain unresolved.

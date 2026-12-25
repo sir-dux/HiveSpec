@@ -5,6 +5,21 @@
     <h1>{{ project.name }}</h1>
     <p>{{ project.purpose or "Purpose not supplied." }}</p>
     <span class="badge">{{ project.status }}</span>
+    <form method="post" action="{{ url_for('web.update_project', project_id=project.id) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <div class="grid">
+        <label>Name <input name="name" value="{{ project.name }}" required></label>
+        <label>Status
+          <select name="status">
+            {% for state in ["draft", "active", "archived"] %}
+              <option {% if project.status == state %}selected{% endif %}>{{ state }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Purpose <textarea name="purpose" rows="3">{{ project.purpose }}</textarea></label>
+      <button type="submit">Update project</button>
+    </form>
   </section>
 
   <details open>
@@ -29,7 +44,19 @@
     {% for record in requirements %}
       <article>
         <strong>Version {{ record.version }}</strong>
+        <span class="badge">{{ record.status }}</span>
         <pre>{{ record.data|tojson(indent=2) }}</pre>
+        {% if record.status == "draft" %}
+          <form method="post" action="{{ url_for('web.approve_record', record_kind='project_requirements', record_id=record.id) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="project_id" value="{{ project.id }}">
+            <label>Decision
+              <select name="decision"><option>approved</option><option>rejected</option></select>
+            </label>
+            <label>Rationale <textarea name="rationale" rows="2" required></textarea></label>
+            <button type="submit">Record requirement decision</button>
+          </form>
+        {% endif %}
       </article>
     {% endfor %}
   </details>
@@ -50,6 +77,7 @@
     {% for item in evidence %}
       <article>
         <h3>{{ item.title }}</h3>
+        <p><strong>ID:</strong> <code>{{ item.id }}</code></p>
         <p><strong>Source:</strong> {{ item.source_kind }} — {{ item.source_locator }}</p>
         <blockquote>{{ item.source_text }}</blockquote>
         <p><span class="badge">{{ item.verification_state }}</span> Hash: <code>{{ item.content_hash }}</code></p>
@@ -88,6 +116,7 @@
     {% for claim in claims %}
       <article>
         <h3>{{ claim.statement }}</h3>
+        <p><strong>ID:</strong> <code>{{ claim.id }}</code></p>
         <p><strong>Interpretation:</strong> {{ claim.interpretation or "Not supplied." }}</p>
         <p><strong>Uncertainty:</strong> {{ claim.uncertainty or "Not supplied." }}</p>
         <span class="badge">{{ claim.status }}</span>
@@ -150,12 +179,14 @@
     {% for workflow in workflows %}
       <article>
         <h3><a href="{{ url_for('web.workflow_detail', workflow_id=workflow.id) }}">{{ workflow.name }}</a></h3>
+        <p><strong>ID:</strong> <code>{{ workflow.id }}</code></p>
         <span class="badge">{{ workflow.state }} v{{ workflow.version }}</span>
       </article>
     {% endfor %}
     {% for run in task_runs %}
       <article>
         <h3><a href="{{ url_for('web.task_run_detail', task_run_id=run.id) }}">{{ run.workflow.name }}</a></h3>
+        <p><strong>ID:</strong> <code>{{ run.id }}</code></p>
         <span class="badge">{{ run.status }}</span>
       </article>
     {% endfor %}
@@ -216,7 +247,21 @@
       <article><strong>{{ item.data.title }}</strong><pre>{{ item.data|tojson(indent=2) }}</pre></article>
     {% endfor %}
     {% for hypothesis in hypotheses %}
-      <article><strong>{{ hypothesis.data.statement }}</strong><span class="badge">{{ hypothesis.state }}</span></article>
+      <article>
+        <strong>{{ hypothesis.data.statement }}</strong>
+        <span class="badge">{{ hypothesis.state }}</span>
+        <pre>{{ hypothesis.data|tojson(indent=2) }}</pre>
+        {% if hypothesis.data.human_review_disposition in ["not_requested", "pending"] %}
+          <form method="post" action="{{ url_for('web.review_hypothesis', hypothesis_id=hypothesis.id) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <label>Disposition
+              <select name="disposition"><option>accepted</option><option>rejected</option></select>
+            </label>
+            <label>Rationale <textarea name="rationale" rows="2" required></textarea></label>
+            <button type="submit">Record independent hypothesis review</button>
+          </form>
+        {% endif %}
+      </article>
     {% endfor %}
     {% for failure in failure_records %}
       <article><strong>{{ failure.data.error_type }}</strong><pre>{{ failure.data|tojson(indent=2) }}</pre></article>
@@ -301,7 +346,22 @@
       <button type="submit">Add code-generation version</button>
     </form>
     {% for record in code_generation_records %}
-      <article><strong>Version {{ record.version }}</strong><pre>{{ record.data|tojson(indent=2) }}</pre></article>
+      <article>
+        <strong>Version {{ record.version }}</strong>
+        <span class="badge">{{ record.approval_state }}</span>
+        <pre>{{ record.data|tojson(indent=2) }}</pre>
+        {% if record.approval_state in ["not_requested", "pending"] %}
+          <form method="post" action="{{ url_for('web.approve_record', record_kind='code_generation_record', record_id=record.id) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="project_id" value="{{ project.id }}">
+            <label>Decision
+              <select name="decision"><option>approved</option><option>rejected</option></select>
+            </label>
+            <label>Rationale <textarea name="rationale" rows="2" required></textarea></label>
+            <button type="submit">Record code-generation decision</button>
+          </form>
+        {% endif %}
+      </article>
     {% endfor %}
   </details>
 
@@ -329,8 +389,19 @@
     {% for review in reviews %}
       <article>
         <h3>{{ review.target_kind }} review</h3>
+        <span class="badge">{{ review.state }}</span>
         <p>{{ review.findings }}</p>
         <p><strong>Recommendation:</strong> {{ review.recommendation }}</p>
+        {% if review.state == "open" %}
+          <form method="post" action="{{ url_for('web.close_review', review_id=review.id) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <label>Decision
+              <select name="state"><option>resolved</option><option>rejected</option></select>
+            </label>
+            <label>Rationale <textarea name="rationale" rows="2" required></textarea></label>
+            <button type="submit">Close review</button>
+          </form>
+        {% endif %}
       </article>
     {% endfor %}
   </details>

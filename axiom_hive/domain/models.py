@@ -23,6 +23,8 @@ class Operator(db.Model):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    session_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     roles: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -184,6 +186,10 @@ class Workflow(db.Model):
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     state: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
     created_by: Mapped[str] = mapped_column(ForeignKey("operators.id"), nullable=False)
+    definition_author_id: Mapped[str] = mapped_column(
+        ForeignKey("operators.id"), nullable=False
+    )
+    draft_revision: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     project: Mapped[Project] = relationship()
     steps: Mapped[list[WorkflowStep]] = relationship(
